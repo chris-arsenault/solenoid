@@ -1,0 +1,36 @@
+name: Solenoid
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:browser
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: site
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      id-token: write
+      contents: read
+    uses: chris-arsenault/frontier-arcana/.github/workflows/publish-page.yml@main
+    with:
+      artifact: site

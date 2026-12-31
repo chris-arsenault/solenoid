@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#080f1a" />
+    <title>Solenoid Pinball</title>
+    <meta
+      name="description"
+      content="Knock down fuses, trap steel in the magnetic core and unleash three-ball Surge in a lightning-powered ’90s pinball machine."
+    />
+    <meta property="og:image" content="backglass.webp" />
+  </head>
+  <body>
+    <main aria-label="Solenoid Pinball">
+      <section class="cabinet" aria-label="Backbox">
+        <div class="glass"><img src="./backglass.webp" alt="Solenoid" draggable="false" /></div>
+        <div class="bezel">
+          <div class="dmd">
+            <div class="stats">
+              <span id="ball">BALL 1/3</span><span id="bonus">BONUS 1X</span
+              ><span id="best">HI 000000</span>
+            </div>
+            <output id="score" aria-label="Score">00000000</output>
+            <div class="status" id="goal"></div>
+          </div>
+        </div>
+        <div class="console">
+          <div class="controls">
+            <div class="banks">
+              <button data-action="left"><kbd>←</kbd><span>Left flip</span></button>
+              <button data-action="right"><kbd>→</kbd><span>Right flip</span></button>
+              <button data-action="nudge"><kbd>↑</kbd><span>Nudge</span></button>
+            </div>
+            <button data-action="launch" id="launch">
+              <span id="verb">Launch</span><small id="hint">Hold space</small>
+            </button>
+          </div>
+          <nav aria-label="Table controls">
+            <button id="rules">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15" /></svg
+              >How to play
+            </button>
+            <button id="audio">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 9h4l6-5v16l-6-5H3z" />
+                <path id="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14" /></svg
+              ><span>Sound on</span>
+            </button>
+            <button id="pause">
+              <svg viewBox="0 0 24 24"><path id="pause-icon" d="M7 5v14M16 5v14" stroke-width="4" /></svg
+              ><span>Pause</span>
+            </button>
+          </nav>
+        </div>
+      </section>
+      <section class="machine" aria-label="Pinball table">
+        <canvas
+          width="1120"
+          height="2240"
+          aria-label="Playfield. Tap left or right to flip. Pull back on the shooter to launch."
+        ></canvas>
+        <div class="covered" hidden><button id="resume">Resume</button></div>
+      </section>
+    </main>
+    <dialog>
+      <h1>How to play</h1>
+      <p>
+        Hold <b>Space</b> or <b>Launch</b> to pull the spring. Release to shoot. Aim for the flashing
+        lane at the top for a 75,000 skill shot.
+      </p>
+      <p>
+        Use <b>← →</b>, either Shift key or tap the two sides of the field to flip. Hold a flipper up to
+        catch a slow ball. Nudge with <b>↑</b> or use <b>Z / X</b> for a sideways bump. Too much shaking
+        tilts the table and costs your bonus.
+      </p>
+      <h2>Start Surge multiball</h2>
+      <ol>
+        <li>Knock down all four <b>FUSE</b> targets on the left.</li>
+        <li>Shoot the magnetic <b>CORE</b> for your first lock.</li>
+        <li>Climb the right <b>RAMP</b> to light the second lock.</li>
+        <li>Hit the <b>CORE</b> again to put three balls in play.</li>
+      </ol>
+      <p>
+        Collect jackpots at the <b>orbit</b> and <b>ramp</b> in order. Then hit the <b>core</b> for
+        triple the pot. Drop fuses to raise the stakes.
+      </p>
+      <h2>Build your score</h2>
+      <p>
+        Alternate orbit and ramp within six seconds. Three combos earn an extra ball. Ten bumper hits
+        charge the core for 20 seconds of double scoring. Rotate lit lanes with the flippers and complete
+        all three to multiply your end-of-ball bonus.
+      </p>
+      <form method="dialog"><button>Back to table</button></form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

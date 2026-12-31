@@ -1,0 +1,345 @@
+Voltaflora project 1 "Induction"
+Master volume 0.66
+Instruments 3
+
+# Bass cutoff follows ball speed and charge, with a short envelope on each stroke.
+Patch "Flywheel"
+Voices 1
+Add macro as energy
+Add osc as motor
+Set motor.Wave to Saw
+Set motor.Fine to 0 ct
+Add filter as choke
+Set choke.Cutoff to 155 Hz
+Set choke.Res to 0.27
+Set choke.Drive to 0.14
+Set choke.Amount to 0.33
+Add env as stroke
+Set stroke.Attack to 3 ms
+Set stroke.Decay to 155 ms
+Set stroke.Sustain to 38%
+Set stroke.Release to 55 ms
+Add vca as weight
+Set weight.Level to 0.42
+Connect note.Pitch to motor.Pitch
+Connect note.Gate to stroke.Gate
+Connect motor.Out to choke.In
+Connect stroke.Env to choke.CV
+Connect choke.Out to weight.In
+Connect stroke.Env to weight.CV
+Connect weight.Out to instrument
+Map energy.A to choke.Cutoff by 0.32 with {"slew":60}
+Map energy.A to choke.Res by 0.18 with {"slew":60}
+Map note.Velocity to weight.Level by 0.22
+
+Instrument 2 "Stator"
+Voices 3
+Add complex as arc
+Set arc.Ratio to 2
+Set arc.Index to 0.36
+Set arc.Blend to 30%
+Add env as flash
+Set flash.Attack to 6 ms
+Set flash.Decay to 205 ms
+Set flash.Sustain to 24%
+Set flash.Release to 160 ms
+Add vca as wire
+Set wire.Level to 0.16
+Connect note.Pitch to arc.Pitch
+Connect note.Gate to flash.Gate
+Connect arc.Out to wire.In
+Connect flash.Env to wire.CV
+Connect wire.Out to instrument
+Map flash.Env to arc.Index by 0.15
+Map note.Velocity to wire.Level by 0.18
+
+# Bell rack for switches and awards. Only played by rig.trigger.
+Instrument 3 "Porcelain"
+Voices 6
+Add complex as bell
+Set bell.Ratio to 3
+Set bell.Index to 0.13
+Set bell.Blend to 12%
+Add env as ring
+Set ring.Attack to 2 ms
+Set ring.Decay to 215 ms
+Set ring.Sustain to 14%
+Set ring.Release to 325 ms
+Add vca as plate
+Set plate.Level to 0.09
+Connect note.Pitch to bell.Pitch
+Connect note.Gate to ring.Gate
+Connect bell.Out to plate.In
+Connect ring.Env to plate.CV
+Connect plate.Out to instrument
+Map ring.Env to bell.Index by 0.14
+Map note.Velocity to plate.Level by 0.32
+
+Sketch "Induction"
+Bars 16
+Tempo 116
+Meter 4/4
+Loop bars 3 to 10
+
+# Two bars of idling, eight in play, two for the lock, four for the surge.
+Notes "Flywheel"
+Key F# Dorian
+Instrument order 1 2 3 4 5 6 3 7 8 9 10 11 12 13 14 15
+Pattern 1
+Play F#2 at 0 for 6
+Play C#3 at 10 for 1 velocity 0.5
+Play E3 at 14 for 1 velocity 0.45
+Pattern 2
+Play B2 at 0 for 6
+Play E2 at 8 for 3
+Play F#2 at 12 for 1
+Pattern 3
+Play F#2 at 0 for 2 accent
+Play F#2 at 3 for 1
+Play C#3 at 6 for 2
+Play F#3 at 9 for 1
+Play F#2 at 11 for 2
+Play E3 at 14 for 1
+Pattern 4
+Play F#2 at 0 for 3
+Play A2 at 4 for 1
+Play C#3 at 6 for 1
+Play E3 at 8 for 2
+Play B2 at 11 for 1
+Play E2 at 14 for 2
+Pattern 5
+Play B2 at 0 for 2
+Play B2 at 3 for 1
+Play F#3 at 6 for 2
+Play D#3 at 9 for 1
+Play B2 at 11 for 2
+Play A2 at 14 for 1
+Pattern 6
+Play E2 at 0 for 3
+Play E3 at 4 for 1
+Play B2 at 6 for 1
+Play E2 at 8 for 2
+Play G#2 at 11 for 1
+Play A2 at 12 for 1
+Play C#3 at 14 for 1
+Pattern 7
+Play A2 at 0 for 2
+Play A2 at 3 for 1
+Play E3 at 6 for 2
+Play G#2 at 8 for 3
+Play B2 at 12 for 2
+Pattern 8
+Play B2 at 0 for 3
+Play F#2 at 4 for 1
+Play B2 at 6 for 1
+Play D#3 at 8 for 2
+Play C#3 at 11 for 2
+Play B2 at 14 for 2
+Pattern 9
+Play E2 at 0 for 2
+Play B2 at 3 for 2
+Play E3 at 6 for 1
+Play C#3 at 8 for 5 with {"slides":[[0.68,-7]]}
+Pattern 10
+Play C#3 at 0 for 1
+Play C#2 at 2 for 2
+Play C#3 at 4 for 1
+Play C#2 at 6 for 1
+Play C#3 at 8 for 1
+Play C#2 at 10 for 2
+Play E3 at 12 for 1
+Play C#2 at 14 for 1
+Pattern 11
+Play C#3 at 0 for 1
+Play C#2 at 2 for 2
+Play C#3 at 4 for 1
+Play C#2 at 6 for 1
+Play E2 at 8 for 1
+Play G#2 at 10 for 1
+Play B2 at 12 for 1
+Play C#3 at 14 for 1
+Pattern 12
+Play F#2 at 0 for 1
+Play F#3 at 2 for 1
+Play F#2 at 3 for 1
+Play F#2 at 5 for 2
+Play A2 at 8 for 1
+Play E3 at 10 for 1
+Play A2 at 11 for 1
+Play A2 at 13 for 2
+Pattern 13
+Play B2 at 0 for 1
+Play F#3 at 2 for 1
+Play B2 at 3 for 1
+Play B2 at 5 for 2
+Play C#3 at 8 for 1
+Play B2 at 10 for 1
+Play A2 at 12 for 1
+Play G#2 at 14 for 1
+Pattern 14
+Play F#2 at 0 for 1
+Play F#3 at 2 for 1
+Play F#2 at 3 for 1
+Play F#2 at 5 for 2
+Play E2 at 8 for 1
+Play E3 at 10 for 1
+Play E2 at 11 for 1
+Play E2 at 13 for 2
+Pattern 15
+Play D#2 at 0 for 2
+Play D#3 at 3 for 2
+Play F#2 at 6 for 1
+Play C#3 at 8 for 1
+Play C#2 at 10 for 2
+Play E2 at 12 for 1
+Play E3 at 14 for 1
+
+Instrument 2 notes
+Key F# Dorian
+Instrument order 1 2 3 4 5 6 3 7 8 9 10 11 12 13 12 14
+Pattern 1
+Play C#4 at 2 for 8 velocity 0.55
+Play A4 at 2 for 8 velocity 0.45
+Pattern 2
+Play D#4 at 2 for 6 velocity 0.55
+Play G#4 at 10 for 4 velocity 0.45
+Pattern 3
+Play C#4 at 2 for 2
+Play A4 at 2 for 2
+Play B4 at 7 for 1
+Play A4 at 10 for 2
+Play F#4 at 13 for 2
+Pattern 4
+Play E4 at 4 for 2
+Play G#4 at 4 for 2
+Play C#4 at 9 for 5 with {"vibrato":[0.18,5,0.52]}
+Pattern 5
+Play D#4 at 2 for 2
+Play A4 at 2 for 2
+Play B4 at 7 for 1
+Play C#5 at 10 for 2
+Play B4 at 13 for 2
+Pattern 6
+Play G#4 at 4 for 3
+Play B4 at 4 for 3
+Play G#4 at 10 for 1
+Play E4 at 12 for 2
+Pattern 7
+Play E4 at 1 for 3
+Play C#5 at 1 for 3
+Play G#4 at 7 for 2
+Play B4 at 10 for 3
+Pattern 8
+Play B4 at 2 for 2
+Play F#4 at 5 for 2
+Play D#4 at 8 for 4
+Play B3 at 14 for 1
+Pattern 9
+Play E4 at 0 for 3
+Play G#4 at 3 for 3
+Play B4 at 6 for 1
+Play E5 at 8 for 3
+Play C#5 at 12 for 3
+Pattern 10
+Play E4 at 1 for 1
+Play G#4 at 4 for 1
+Play C#5 at 7 for 1
+Play B4 at 9 for 1
+Play G#4 at 12 for 1
+Play E4 at 15 for 1
+Pattern 11
+Play F#4 at 1 for 1
+Play G#4 at 4 for 1
+Play C#5 at 7 for 1
+Play E5 at 9 for 1
+Play C#5 at 12 for 1
+Play B4 at 15 for 1
+Pattern 12
+Play F#4 at 0 for 3
+Play C#5 at 0 for 3
+Play F#5 at 5 for 2
+Play E5 at 8 for 2
+Play C#5 at 11 for 2
+Play A4 at 14 for 1
+Pattern 13
+Play B4 at 0 for 3
+Play F#5 at 0 for 3
+Play D#5 at 5 for 2
+Play C#5 at 8 for 6 with {"vibrato":[0.25,6,0.4]}
+Pattern 14
+Play F#4 at 0 for 2
+Play B4 at 0 for 2
+Play A4 at 3 for 2
+Play F#4 at 6 for 1
+Play E4 at 8 for 3
+Play G#4 at 11 for 1
+Play B4 at 12 for 1
+Play C#5 at 14 for 1
+
+Instrument 3 notes
+Key F# Dorian
+
+Drums "Breaker"
+Pad 1 plays kick on 1/16 with {"level":0.85}
+Pad 2 plays snare on 1/16 with {"level":0.52}
+Pad 3 plays hat on 1/16 with {"level":0.34}
+Pad 4 plays openhat on 1/16 with {"level":0.25}
+Pad 5 plays tom on 1/16 with {"level":0.62}
+Pad 6 plays clap on 1/16 with {"level":0.36}
+Drum order 1 1 2 3 2 4 2 3 2 5 6 7 8 9 8 10
+Beat 1
+Hits 1 at 0
+Hits 3 at 6 10 14
+Beat 2
+Hits 1 at 0 6 10
+Hits 2 at 4 12
+Hits 3 at 0 2 6 8 10 14
+Beat 3
+Hits 1 at 0 3 6 8 14
+Hits 2 at 4 12
+Hits 3 at 0 2 6 8 10
+Hits 4 at 14
+Beat 4
+Hits 1 at 0 6 10
+Hits 2 at 4 12
+Hits 3 at 0 2 6 8 10 14
+Hits 5 at 11 15
+Beat 5
+Hits 1 at 0 6 10
+Hits 2 at 4 12 14 15
+Hits 4 at 2
+Hits 5 at 8 11
+Beat 6
+Hits 1 at 0 2 8 10
+Hits 2 at 4 12
+Hits 3 at 0 1 4 6 8 9 12 14
+Beat 7
+Hits 1 at 0 2 8 10
+Hits 2 at 4 12 15
+Hits 3 at 0 1 4 6 8 9 12 14
+Hits 5 at 11 13
+Beat 8
+Hits 1 at 0 4 8 11 12
+Hits 2 at 4 12
+Hits 3 at 0 2 4 7 8 10 12 15
+Hits 4 at 6 14
+Hits 6 at 12
+Beat 9
+Hits 1 at 0 4 8 11 12
+Hits 2 at 4 12
+Hits 3 at 0 2 4 7 8 10 12 15
+Hits 4 at 6 14
+Hits 6 at 4 12
+Beat 10
+Hits 1 at 0 4 8
+Hits 2 at 4 10 13 14
+Hits 3 at 0 2 4 6
+Hits 5 at 8 11 14
+Hits 6 at 4
+
+State "idle" {"tempo":88,"loop":[1,2],"set":{"strips.DrumsVol":0.24,"2/arc.Index":0.028}}
+State "run" {"tempo":116,"loop":[3,10],"set":{"strips.DrumsVol":0.52,"2/arc.Index":0.078}}
+State "lock" {"tempo":128,"loop":[11,12],"set":{"strips.DrumsVol":0.52,"2/arc.Index":0.14}}
+State "surge" {"tempo":146,"loop":[13,16],"set":{"strips.DrumsVol":0.57,"2/arc.Index":0.19}}
+State "over" {"tempo":70,"loop":[1,2],"key":{"root":"F#","scale":"Minor"},"set":{"strips.DrumsVol":0.15,"2/arc.Index":0.015}}
+Layer "magnet" {"fade":0.14,"set":{"2/arc.Index":0.41,"2/flash.Sustain":0.75}}

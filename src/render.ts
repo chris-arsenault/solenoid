@@ -218,22 +218,12 @@ function lane(x: number, y: number, h: number) {
 }
 function deck(plant: HTMLImageElement, storm: HTMLImageElement) {
   plate(0, 0, width, length, ink)
+  // Leave the painted wood in shadow. Hardware, graphics and lamps are
+  // separate layers, so even a white patch of ink stays below the steel.
   c.drawImage(storm, 0, 0, width, length)
   c.drawImage(plant, 0, 145, 576, 1050)
-  const shade = c.createLinearGradient(0, 0, 0, length)
-  for (const [height, alpha] of [
-    [0, 0.3],
-    [107, 0.85],
-    [145, 1],
-    [185, 0.47],
-    [390, 0.18],
-    [536, 0.32],
-    [660, 0.09],
-    [810, 0.17],
-    [940, 0.34],
-    [1160, 0.82],
-  ])
-    shade.addColorStop(height / length, 'rgba(0,10,22,' + alpha + ')')
+  plate(0, 0, width, length, '#030e20a0')
+  const shade = gradient(0, 0, 0, length, '#00102433', '#020d1a88', '#03071a30', '#00091755')
   plate(0, 0, width, length, shade)
   for (const side of [0, 1]) {
     const sx = side ? 576 : 0
@@ -588,8 +578,8 @@ function trackArt() {
     for (const t of runs) {
       for (const f of [-0.24, 0.24]) {
         line(strip(t, f), 4, '#040713df')
-        line(strip(t, f, 3), 2.8, '#95a9b9')
-        line(strip(t, f, 5), 1, '#fffdf8')
+        line(strip(t, f, 3), 2.8, '#65819b')
+        line(strip(t, f, 5), 1, '#acc6d8')
       }
       for (let i = 2; i < t.length; i += t === liftTrack ? 6 : 9)
         riser(t[i], t === liftTrack ? accent : '#b1bdc7')
@@ -704,18 +694,28 @@ function trackLights(game: Game, time: number) {
     if (held) print(x, y - 42, game.pairTime.toFixed(1), 20, paper, 5)
   }
   if (p.spillEast || game.peakTime > 0) print(481, 426, p.spillEast ? 'JETS' : 'PEAK', 19, gold, 5)
-  if (p.divertEast) print(424, 426, 'UPPER', 18, paper, 5)
-  const gate = blade(p.upperRoute).map((t) => [t.x, t.y - (t.z + 16) * lift] as Point)
-  line(gate, 9, ink)
-  line(gate, 6, p.upperRoute ? blue : gold)
-  line(gate, 2, paper)
-  screw(...gate[0], 7)
-  for (const [k, t] of [ramps[1].return, ramps[1].upper].entries()) {
-    const [x, y] = wire(t[5], 0, 9)
-    const routed = Boolean(k) === p.upperRoute
-    chevron(x, y, Math.PI + 0.12, 10, routed ? paper : '#3c474f')
-    if (routed) glow(x, y, 19, k ? blue : gold, 0.62)
+  // Trace the actual open branch from the blade to its destination.
+  const upper = p.upperRoute
+  const color = upper ? blue : gold
+  const route = upper ? ramps[1].upper : ramps[1].return
+  const points = strip(route, 0, 7)
+  line(points, 17, '#030c1edb')
+  line(points, 9, color + '77')
+  for (let i = 2; i + 1 < route.length; i += upper ? 8 : 6) {
+    const [x, y] = points[i]
+    const [x2, y2] = points[i + 1]
+    chevron(x, y, Math.PI - Math.atan2(x2 - x, y2 - y), 8, color)
   }
+  const gate = blade(upper).map((t) => [t.x, t.y - (t.z + 16) * lift] as Point)
+  line(gate, 14, ink)
+  line(gate, 9, color)
+  line(gate, 2, paper)
+  screw(...gate[0], 8)
+  plate(392, 412, 65, 26, ink, 6)
+  print(424, 425, upper ? 'UPPER' : 'LOWER', 20, color)
+  const [x, y] = points[points.length - 1]
+  glow(x, y, 33, color, 0.65)
+  chevron(x, y, Math.PI - (upper ? -0.35 : 0), 13, paper)
 }
 
 function gateArt(game: Game) {
@@ -1151,28 +1151,28 @@ function plunger(power: number) {
   for (let i = 0; i < 16; i++) plate(x - 15, 990 - i * 12, 15, 7, i < power * 16 ? gold : '#030917')
   for (const [i, at] of [14, 9, 5].entries()) print(x + 10, 992 - at * 12, 'AMP'[i], 17, paper, 4)
 }
-function ball(x: number, y: number, z: number) {
-  at(x, y - lift * z, 0, () => {
-    c.scale(1, 1.14)
-    const g = c.createRadialGradient(-4, -6, 1, 0, 0, R)
-    ;['#fff', '#f4ffff', '#b5ddff', '#6d93bd', '#101828', '#203649', '#c8e8f6'].forEach((v, i) =>
-      g.addColorStop(i / 6, v),
-    )
-    glow(0, 0, 31, '#9ce9ff', 0.44)
-    circle(0, 0, R + 1.3, '#02101b')
-    circle(0, 0, R, g)
-    circle(-4, -6, 4.5, 'white')
-    circle(6, -6, 2.2, 'white')
-    line(
-      [
-        [-8, 6],
-        [-3, 9],
-        [4, 9],
-      ],
-      1.7,
-      '#fbe1a3',
-    )
-  })
+// A hard dark silhouette against lit inserts, a white rim against the
+// wood and a narrow reflected horizon across the polished steel.
+function ball() {
+  c.translate(36, 36)
+  const g = c.createRadialGradient(-4, -6, 0, 0, 0, R)
+  g.addColorStop(0, '#ffffff')
+  g.addColorStop(0.48, '#ffffff')
+  g.addColorStop(0.78, '#afdeff')
+  g.addColorStop(1, '#427fa8')
+  glow(0, 0, 30, '#97edff', 0.52)
+  circle(0, 0, R + 4.5, '#010511')
+  circle(0, 0, R + 1.7, '#fbffff')
+  circle(0, 0, R, g)
+  c.beginPath()
+  c.moveTo(-12, 0)
+  c.quadraticCurveTo(-3, 8, 12, -3)
+  c.quadraticCurveTo(10, 5, 7, 6)
+  c.quadraticCurveTo(-9, 15, -12, 0)
+  c.fillStyle = gradient(-9, 0, 10, 3, '#496793', '#0c2139', '#112848', '#76a7cf')
+  c.fill()
+  circle(-5, -6, 4.6, '#fff')
+  circle(6, 6, 2.4, '#fff')
 }
 
 export async function createView(canvas: HTMLCanvasElement) {
@@ -1209,7 +1209,12 @@ export async function createView(canvas: HTMLCanvasElement) {
     apron()
   })
   const raised = layer(trackArt)
-  const steel = layer(() => ball(36, 36, 0), 72, 72)
+  const steel = layer(ball, 72, 72)
+  // Keep the ball round across aspect ratios despite the foreshortened table.
+  let ballHeight = 84
+  new ResizeObserver(([{ contentRect: size }]) => {
+    if (size.height) ballHeight = (72 * length * size.width) / (width * size.height)
+  }).observe(canvas)
   surface(canvas, false)
   return (game: Game, time: number, power: number) => {
     clock = time
@@ -1230,20 +1235,26 @@ export async function createView(canvas: HTMLCanvasElement) {
     plunger(power)
     for (const b of p.balls) {
       const y = b.y + (b.waiting ? power * 59 : 0)
-      circle(b.x + 4, y + 5, R + 2, '#0009')
-      if (b.z < 32.5 && b.lift === undefined) c.drawImage(steel, b.x - 36, y - lift * b.z - 36, 72, 72)
+      circle(b.x + 4, y + 5, R + 3, '#000b')
+      if (b.z < 32.5 && b.lift === undefined)
+        c.drawImage(steel, b.x - 36, y - lift * b.z - ballHeight / 2, 72, ballHeight)
     }
     c.drawImage(raised, 0, 0, width, length)
     trackLights(game, time)
-    for (const b of p.balls) {
-      // Keep a ball in the tunnels readable through translucent upper plastics.
-      if (b.z < 32.5 && b.lift === undefined) {
-        if (b.y > 813 || b.y < 36 || (b.x > 177 && b.x < 390)) continue
-        c.globalAlpha = 0.61
-      }
-      c.drawImage(steel, b.x - 36, b.y - lift * b.z - 36, 72, 72)
-      c.globalAlpha = 1
-    }
     hoops()
+    // Through the wireforms keep the steel visible, with the rails faintly
+    // crossing it. A second, higher ball always passes in front.
+    c.globalAlpha = 0.72
+    for (const b of p.balls) {
+      if (b.z < 32.5 && b.lift === undefined && b.y < 825 && (b.x <= 193 || b.x >= 383))
+        c.drawImage(steel, b.x - 36, b.y - lift * b.z - ballHeight / 2, 72, ballHeight)
+    }
+    c.globalAlpha = 1
+    for (const b of p.balls) {
+      if (b.z < 32.5 && b.lift === undefined) continue
+      const y = b.y - lift * b.z
+      circle(b.x + 4, y + 8, R + 3, '#000a')
+      c.drawImage(steel, b.x - 36, y - ballHeight / 2, 72, ballHeight)
+    }
   }
 }

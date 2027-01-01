@@ -101,6 +101,66 @@ it('latches the selected fork through an occupied crossing and feeds the upper f
   expect(events.filter((e) => e === 'gate1')).toHaveLength(2)
 })
 
+it('routes the same right-ramp shot to either flipper with one gate press during the climb', () => {
+  for (const upper of [false, true]) {
+    const events: string[] = []
+    const game = new Game((name, _s, _pan, index) => events.push(name + index))
+    const p = game.physics
+    let now = 0
+    function until(ms: number) {
+      while (now < ms) {
+        game.step(0.001)
+        now++
+      }
+    }
+    function press(side: 'left' | 'right', start: number, end: number) {
+      until(start)
+      game.flip(side, true)
+      until(end)
+      game.flip(side, false)
+    }
+
+    expect(game.canSwitchRamp).toBe(false)
+    game.launch(145 / 950)
+    game.switchRamp()
+    expect(p.divertEast).toBe(false)
+    press('right', 2521, 6721) // Soft plunge, Dispatch and a right cradle.
+    press('right', 7513, 7593) // Left ramp.
+    press('left', 9334, 9414) // Transfer to right ramp.
+    until(9594)
+    expect(p.balls[0].lift).toBe(1)
+    expect(game.canSwitchRamp).toBe(true)
+    events.length = 0
+    if (upper) game.switchRamp()
+    until(9800)
+    expect(events).toContain('ramp1')
+    expect(game.canSwitchRamp).toBe(false)
+    game.switchRamp() // The blade is occupied. This press must not queue.
+    expect(p.divertEast).toBe(upper)
+    expect(p.upperRoute).toBe(upper)
+    press('right', 10330, 10430)
+    until(10850)
+    expect(events.includes('inlane1')).toBe(!upper)
+    expect(events.includes('divert1')).toBe(upper)
+    expect(events.includes('dispatch0')).toBe(upper)
+    expect(game.seals[1]).toBe(upper)
+    expect(p.upperRoute).toBe(false)
+  }
+})
+
+it('can throw the blade above ground-level traffic without touching it', () => {
+  const game = new Game(() => {})
+  const p = game.physics
+  const b = p.balls[0]
+  Object.assign(b, { waiting: false, x: 525, y: 260, vy: -1200 })
+  expect(game.canSwitchRamp).toBe(true)
+  game.switchRamp()
+  game.step(0.001)
+  expect(p.upperRoute).toBe(true)
+  expect(b.vx).toBe(0)
+  expect(b.vy).toBeLessThan(-1190)
+})
+
 it('allows a live orbit beneath a held ball and a gravity restart without a second credit', () => {
   const { p, b, tick, events, until } = table(0)
   p.captureRamp = true

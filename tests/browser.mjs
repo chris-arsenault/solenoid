@@ -53,6 +53,10 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#score').textContent) >= 75000, null, {
     timeout: 6000,
   })
+  // Space throws the actual diverter between Launch and Core capture.
+  await page.waitForFunction(() => document.querySelector('#verb').textContent === 'Gate')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'RIGHT RAMP TO UPPER')
   await page.keyboard.down('ArrowRight')
   await page.keyboard.down('ArrowLeft')
   assert.equal(await page.locator('.banks .active').count(), 2)
@@ -94,6 +98,9 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#score').textContent) > 0, null, {
     timeout: 6000,
   })
+  await page.waitForFunction(() => document.querySelector('#verb').textContent === 'Gate')
+  await page.tap('#launch')
+  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'RIGHT RAMP TO UPPER')
   const left = point(0.29, 0.76)
   const right = point(0.71, 0.74, 2)
   await touch('touchStart', [left])
@@ -103,16 +110,25 @@ try {
   await page.locator('.banks .active').first().waitFor({ state: 'hidden' })
   for (const [width, height] of [
     [320, 568],
+    [360, 640],
     [390, 844],
     [768, 1024],
+    [500, 400],
+    [501, 400],
+    [568, 320],
     [844, 390],
+    [1024, 768],
     [1280, 720],
+    [1280, 1024],
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height })
-    if (height < 500) assert.ok((await page.locator('#rules').boundingBox()).height >= 32)
+    const field = await page.locator('#field').boundingBox()
+    assert.ok(Math.abs(field.x + field.width / 2 - width / 2) < 1)
+    if (width / height > 9 / 8) assert.ok(field.height > height * 0.98)
+    assert.ok((await page.locator('#rules').boundingBox()).height >= 32)
     const clipped = await page.evaluate(() =>
-      ['#field', '.controls', '.stats', '#readout', '#goal'].filter((selector) => {
+      ['#field', '.controls', '.stats', '#readout', '#goal', '#rules', '#launch'].filter((selector) => {
         const el = document.querySelector(selector)
         const r = el.getBoundingClientRect()
         return (

@@ -14,7 +14,6 @@
   <body>
     <main aria-label="Solenoid Pinball">
       <section class="cabinet" aria-label="Backbox">
-        <div class="glass"><img src="./backglass.webp" alt="Solenoid" draggable="false" /></div>
         <div class="bezel">
           <div class="dmd">
             <div class="stats">
@@ -64,13 +63,14 @@
           id="field"
           width="939"
           height="1770"
-          aria-label="Playfield. Tap left or right to flip. Pull back on the shooter to launch. Tap the Core when it holds a ball to fire."
+          aria-label="Playfield. Tap left or right to flip. Pull back on the shooter to launch. Tap the Core when it holds a ball to fire. Use Gate to choose the right ramp exit."
         ></canvas>
         <div class="covered" hidden><button id="resume">Resume</button></div>
       </section>
     </main>
-    <dialog>
-      <h1>Keep the lights on</h1>
+    <dialog aria-labelledby="guide">
+      <img class="glass" src="./backglass.webp" alt="Solenoid" loading="lazy" />
+      <h1 id="guide">Keep the lights on</h1>
       <p>
         A storm knocked out the city grid. Light <b>four seals</b> to bring it back online. Follow the
         pulsing arrows. Solid lamps show what you’ve earned.
@@ -85,6 +85,13 @@
         Flip with <b>← →</b>, either Shift key, A / D or the sides of the table. Right operates both
         right flippers. Hold to cradle a slow ball. Nudge with <b>↑</b> or <b>Z / X</b>. Tilt costs the
         ball and bonus. Pause with <b>P</b>.
+      </p>
+      <h2>Choose the right ramp exit</h2>
+      <p>
+        Press <b>Space</b> or tap <b>Gate</b> before the ball reaches the fork. Follow the lit path.
+        <b>Lower</b> feeds the right inlane for another ramp shot. <b>Upper</b> drops onto the high right
+        flipper for a shot across to Dispatch. The gate locks while a ball passes and during In Phase.
+        Firing the Core takes priority.
       </p>
       <h2>Pick a repair</h2>
       <p>

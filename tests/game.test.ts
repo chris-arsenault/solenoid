@@ -32,6 +32,9 @@ class Table {
   get magnet() {
     return this.cup >= 0
   }
+  get rampSwitchBlocked() {
+    return this.ready
+  }
   get free() {
     return this.balls.filter((id) => !this.rack.has(id))
   }
@@ -225,6 +228,27 @@ it('sets up jets and the upper feed by plunge strength and never renews skill on
   expect(g.relay).toBe(2)
 })
 
+it('lets the player preselect either ramp exit while preserving automatic awards and Core priority', () => {
+  plunge()
+  p.send('lane', 0)
+  g.switchRamp()
+  expect(p.divertEast).toBe(true)
+  g.switchRamp()
+  expect(p.divertEast).toBe(false)
+  p.send('orbit', 1)
+  expect(p.divertEast).toBe(true)
+  p.send('core')
+  expect(g.canSwitchRamp).toBe(false)
+  g.switchRamp()
+  expect(p.divertEast).toBe(true)
+  g.fire()
+  expect(g.canSwitchRamp).toBe(true)
+  p.send('ramp', 1)
+  expect(p.divertEast).toBe(true)
+  p.send('divert', 1)
+  expect(p.divertEast).toBe(false)
+})
+
 it('retains Hydro through timeouts and drains, extends Peak Load, pays once on a real spill', () => {
   plunge()
   p.send('ramp')
@@ -322,6 +346,8 @@ it('keeps one parked ball during In Phase and counts only a different ball at th
   p.send('orbit', 1)
   startPhase()
   expect(p.locked).toBe(1)
+  expect(g.canSwitchRamp).toBe(false)
+  g.switchRamp()
   expect(p.rackOpen || p.divertEast).toBe(false)
   p.send('ramp', 0, 2)
   expect(g.pairTime).toBe(6)

@@ -13,6 +13,12 @@ The route search tried different control timings from the same incoming ball pos
 
 These are planned shots with precise timing. The [shorter automated replay](../tests/play.test.ts) covers a soft plunge, an upper delivery, a catch, four alternating ramp shots and a fired bank in the normal test suite.
 
+### Right ramp fork
+
+After adding manual gate control, both keyboard runs matched all 96 score checkpoints in Chromium. In a separate phone-sized touch replay, one press of Gate 9.594 seconds after launch changed the same climbing shot from a lower inlane return to an upper-flipper delivery. At 10.85 seconds the lower route had 252,000 and the upper route had completed Relay for 591,000 total. The [ramp test](../tests/ramps.test.ts) repeats the shot from the plunger and checks that a second command while the blade is occupied has no effect.
+
+A separate sweep varied speed, entry offset and angle at the right ramp mouth. Of 1,953 paired trials, 1,547 reached the selected exit in both blade positions and 406 fell short in both. This measures routing for the sampled approaches. It does not estimate a player's chance of making the shot.
+
 ## How often did the action open up?
 
 Two batches of simulated games used real ball positions and controls. A player polled every 12 ms and pressed for 84 ms after a randomized delay. One waited for the ball to get close to the bat. Another reacted from farther upfield with more delay. Both fired the Core after a random wait. A third stressed tilt and the passive return of steel with frequent nudges. Each game had a 900-second ceiling. All 12,300 reached game over, covering 332.68 hours on the simulation clock.

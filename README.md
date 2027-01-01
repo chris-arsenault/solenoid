@@ -10,6 +10,7 @@ A game has three paid turns and can earn one reserve ball. Restored sectors, pro
 | --- | --- | --- |
 | Pull the spring | Hold Space or ↓, then release | Hold Launch or drag down the shooter |
 | Left / right flippers | ← / →, Shift keys or A / D | Press either side of the table or the cabinet buttons |
+| Switch the right ramp exit | Press Space or ↓ in play | Tap Gate |
 | Fire the Core | Press Space or ↓ | Tap Fire or the captured ball |
 | Nudge | ↑, Z for left, X for right | Press Nudge |
 | Pause | P or Escape | Press Pause |
@@ -43,7 +44,9 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 
 **Hydro.** A ramp normally feeds the lower flipper on its own side. Use it to shoot the other ramp. A quick transfer earns a rising combo. After four transfers, cash Peak Load on the right orbit before the value falls. Further transfers buy time and raise the award.
 
-**Relay.** The left orbit feeds the upper bat. A right orbit through the loop sets the right ramp diverter to UPPER. That ramp still counts for Hydro but gives up the regular lower return. Flip right again as the ball reaches the upper bat. Dispatch kicks the ball toward the lower right flipper.
+**Relay.** Feed the high right flipper from the left orbit or the right ramp. Flip right as the ball reaches the high bat to shoot across to Dispatch. Dispatch kicks the ball toward the lower right flipper.
+
+**Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. You can switch the gate even as the ball climbs. Once a ball reaches the blade, the gate locks until it passes. The gate stays on LOWER during In Phase. When the Core holds a ball, Space fires it.
 
 **Grid.** Watch the Core sweep. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
 
@@ -80,6 +83,7 @@ The browser check serves the production build under `/solenoid/` and checks actu
 
 - [Table geometry](src/table.ts) and [elevated tracks](src/ramps.ts) supply both collision and drawing data. Coordinates are millimetres, X right, Y downhill and Z normal to a 6.5° deck. The camera is fixed.
 - [Physics](src/physics.ts) advances one millisecond at a time. [Contact impulses](src/contact.ts) account for spin, surface motion and friction. The flippers accelerate through their stroke. Raised runs use sloping surfaces, guard wires, gravity, speed-sensitive brakes and a physical fork.
+- Flippers are driven surfaces. Their angular velocity and the contact point determine the impulse, and the ball cannot slow the bat. The Core applies a damped pull, then seats and stops a slow ball near its center. The ramp holds brake and latch the ball. The plunger, kickback and ejectors set release velocities. Free shots can miss or roll back.
 - [Rules](src/game.ts) receive ball-specific switches. Three balls share the trough, shooter, field, locks and temporary holds. The [playfield](src/render.ts) and [backbox](src/display.ts) show live hardware and scoring state.
 - The [original score](src/audio/induction.vf) runs through the [Voltaflora Rig](src/audio.ts) in the browser. Cabinet impulses and the Rig share the same output.
 - See the [production comparison](docs/production.md), [scaled layout study](docs/layout-study.md), [progression study](docs/progression-study.md), [playtesting results](docs/playtesting.md) and [original cabinet illustrations](ART.md). The studies record the design before physical calibration.

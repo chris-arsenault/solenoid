@@ -84,6 +84,10 @@ function action(source: string, name: string, down: boolean, at = performance.no
         game.fire()
         return
       }
+      if (game.canSwitchRamp) {
+        game.switchRamp()
+        return
+      }
       if (!game.physics.ready || pulling) return
       pulling = true
       pullStart = at
@@ -239,23 +243,26 @@ function display() {
     paused ? game.goal : pulling && game.skill >= 0 ? 'STAR  ' + target[game.skill] : readout(game),
   )
   skyline(game, clock)
-  launchButton.disabled = paused || (!p.ready && !game.gameOver && !p.magnet)
+  const gate = game.canSwitchRamp
+  launchButton.disabled = paused || !(p.ready || game.gameOver || p.magnet || gate)
   launchButton.classList.toggle('armed', p.magnet && !paused)
-  label('#verb', game.gameOver ? 'Replay' : p.magnet ? 'Fire' : pulling ? 'Release' : 'Launch')
-  label(
-    '#hint',
-    pulling
-      ? Math.round(spring * 100) + '%'
-      : p.magnet
-        ? touch.matches
-          ? 'Tap to fire'
-          : 'Press space'
-        : p.ready || game.gameOver
-          ? touch.matches
-            ? 'Hold to pull'
-            : 'Hold space'
-          : 'In play',
-  )
+  launchButton.classList.toggle('gate', gate)
+  if (pulling) {
+    label('#verb', 'Release')
+    label('#hint', Math.round(spring * 100) + '%')
+  } else if (p.magnet) {
+    label('#verb', 'Fire')
+    label('#hint', touch.matches ? 'Tap to fire' : 'Press space')
+  } else if (gate) {
+    label('#verb', 'Gate')
+    label('#hint', touch.matches ? 'Tap to switch' : 'Press space')
+  } else {
+    label('#verb', game.gameOver ? 'Replay' : 'Launch')
+    label(
+      '#hint',
+      p.ready || game.gameOver ? (touch.matches ? 'Hold to pull' : 'Hold space') : 'In play',
+    )
+  }
   sound.update(game)
 }
 updateSoundButton()

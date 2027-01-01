@@ -150,12 +150,28 @@ export class Game {
     return this.freePlay && this.dispatchReady && this.physics.locked < 2
   }
 
+  private get gateEnabled() {
+    return this.mode !== 'phase' && !this.cooldown && !this.tilted && !this.gameOver
+  }
+
+  get canSwitchRamp() {
+    const p = this.physics
+    return this.gateEnabled && p.live > p.pending && !p.magnet && !p.rampSwitchBlocked
+  }
+
+  switchRamp() {
+    if (!this.canSwitchRamp) return
+    this.upper = !this.upper
+    this.equipment()
+    this.announce(this.upper ? 'RIGHT RAMP > UPPER' : 'RIGHT RAMP > LOWER')
+  }
+
   private equipment() {
     const p = this.physics
     const spare = this.freePlay && p.locked < 2
     p.rackOpen = spare && p.drops.every(Boolean)
     p.spillEast = spare && this.charge === 8 && !this.dispatchReady
-    p.divertEast = this.upper && this.mode !== 'phase' && !this.cooldown && !this.tilted
+    p.divertEast = this.upper && this.gateEnabled
     p.captureRamp =
       this.mode === 'phase' &&
       !this.cooldown &&

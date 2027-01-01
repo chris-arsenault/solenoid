@@ -113,12 +113,15 @@ export function blade(upper: boolean) {
   return [pivot, upper ? { x: 556, y: 306 - Math.hypot(40, 82), z: 78 } : { x: 516, y: 224, z: 78 }]
 }
 
+export function inDiverter(b: Ball) {
+  return b.z > 55 && b.x > 498 && b.y > 195 && b.y < 324
+}
+
 // A ball can pass underneath without blocking the motor. Keep the blade
 // physically latched until the last elevated ball leaves the swept area.
 export function updateDiverter(machine: Physics) {
   const requested = !machine.disabled && machine.divertEast
-  if (machine.upperRoute === requested) return
-  if (machine.balls.some((b) => b.z > 55 && b.x > 498 && b.y > 195 && b.y < 324)) return
+  if (machine.upperRoute === requested || machine.balls.some(inDiverter)) return
   machine.upperRoute = requested
   machine.hit('gate', 1, 0.7, 0.9, -1)
 }
@@ -254,7 +257,7 @@ export function rampContact(
     impact = Math.max(impact, sideRails(b, p))
     if (!touching) touching = surface(b, p)
   }
-  if (b.z > 55 && b.x > 498 && b.y > 195 && b.y < 324) {
+  if (inDiverter(b)) {
     const [a, c] = blade(machine.upperRoute)
     impact = Math.max(impact, edge(b, a.x, a.y, c.x, c.y, wireRadius, 0.1, 0.045))
   }

@@ -1,6 +1,6 @@
 import { batLength, clamp, contact, down, edge, normal, type Bat, type Sphere } from './contact'
 import type { Hit } from './events'
-import { rampContact, ramps, updateDiverter, type RampState } from './ramps'
+import { inDiverter, rampContact, ramps, updateDiverter, type RampState } from './ramps'
 import {
   R,
   core,
@@ -225,6 +225,9 @@ export class Physics {
   }
   private shooterBusy() {
     return this.balls.some((b) => (b.x > 564 && b.y > 205 && b.z < 33) || b.route === 'launch')
+  }
+  get rampSwitchBlocked() {
+    return this.shooterBusy() || this.balls.some(inDiverter)
   }
   serve(auto = false) {
     if (this.disabled || this.pending + this.balls.length >= 3) return false

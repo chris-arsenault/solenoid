@@ -11,16 +11,22 @@ function musicState(game: Game) {
   return 'explore'
 }
 
-// Physical mechanical impulses tailored to Aurora Berg's widebody cavern mechanisms.
+// Physical mechanical impulses tailored to Aurora Berg's ~50-mechanism widebody cavern hardware.
 // Tuple: [initial Hz, final pitch ratio, decay seconds, striker noise, peak gain].
 const impacts = {
   ...mechanicalImpacts,
   upperFlip: [365, 0.52, 0.05, 0.9, 0.17],
-  captive: [1920, 0.94, 0.048, 0.92, 0.32],
+  captive: [1920, 0.94, 0.052, 0.94, 0.34],
   obelisk: [112, 0.28, 0.46, 0.36, 0.38],
+  shieldOpen: [340, 1.68, 0.18, 0.8, 0.28],
   resonator: [1046, 0.98, 0.32, 0.14, 0.3],
-  chute: [380, 1.85, 0.145, 0.88, 0.24],
+  prism: [1840, 1.32, 0.105, 0.38, 0.2],
   bridge: [1680, 1.24, 0.115, 0.42, 0.2],
+  vein: [1280, 1.18, 0.12, 0.56, 0.22],
+  divert: [760, 0.58, 0.085, 0.88, 0.24],
+  scoop: [285, 0.44, 0.115, 0.91, 0.3],
+  scoopEject: [230, 1.92, 0.155, 0.86, 0.32],
+  chute: [380, 1.85, 0.145, 0.88, 0.24],
   abyssChute: [240, 0.22, 0.34, 0.72, 0.34],
   lock: [310, 0.56, 0.11, 0.9, 0.28],
   release: [245, 1.48, 0.125, 0.84, 0.25],
@@ -41,6 +47,10 @@ const chimes: Partial<Record<Cue, Chime>> = {
   resonator: [[7, 11], 14],
   captive: [[4, 7], 11],
   abyssChute: [[-7, -3], 0],
+  shieldOpen: [
+    [-7, 0, 4],
+    [7, 11],
+  ],
   post: [4],
   postUp: [[0, 4], 7],
   kickback: [-3, 4],
@@ -126,15 +136,33 @@ const chimes: Partial<Record<Cue, Chime>> = {
 function voiceFor(cue: Cue, index: number): Chime | undefined {
   switch (cue) {
     case 'pop':
-      return [index * 2]
+      // 0..3: Crystal Attack Bumpers (high ice notes); 4..5: Veil-Vent Thermal Bumpers (deep embers)
+      return [index < 4 ? 4 + index * 2 : -3 + (index - 4) * 3]
     case 'obelisk':
       return [[-7, 0], 4 + index]
+    case 'prism':
+      return [4 + index * 2, 9 + index * 2]
     case 'bridge':
       return [2 + index * 2, 7 + index * 2]
+    case 'vein':
+      return [index * 2, 4 + index * 2]
+    case 'divert':
+      return index === 0 ? [[4, 7], 11] : [[2, 5], 9]
+    case 'scoop':
+      return index === 0 ? [[0, 4], 9] : [[-3, 2], 6]
+    case 'scoopEject':
+      return index === 0 ? [[4, 9], 14] : [[2, 6], 11]
     case 'chute':
       return [index, index + 4]
     case 'drop':
-      return [index < 3 ? 4 + index * 2 : 1 + (index - 3) * 2]
+      // 0..2 Snowdrift, 3..5 Obelisk Shield, 6..8 Forge Booster
+      return [
+        index < 3
+          ? 4 + index * 2
+          : index < 6
+            ? -2 + (index - 3) * 2
+            : 1 + (index - 6) * 2,
+      ]
     case 'bank':
       return [(index % 3) * 2 + (index >= 6 ? 4 : 0)]
     case 'lane':

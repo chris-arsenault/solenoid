@@ -20,6 +20,8 @@ const celebrateCues = new Set<Cue>([
   'super',
   'skill',
   'lockBall',
+  'shieldOpen',
+  'scoopEject',
   'breach',
   'commendation',
   'multiplier',
@@ -27,6 +29,7 @@ const celebrateCues = new Set<Cue>([
   'upgrade',
   'extra',
   'postUp',
+  'combo',
 ])
 
 export function celebrate(cue: Cue, tick: number) {
@@ -67,7 +70,7 @@ function bergMatrix(game: Game, tick: number) {
     }
   })
   // Curtain shimmer dots at top of DMD margins (or full banner shimmer in multiball/wizard).
-  const fullShimmer = game.mode !== 'single' || glow
+  const fullShimmer = game.mode !== 'single' || game.obeliskBreached || glow
   for (let i = 0; i < 16; i++) {
     if (!fullShimmer && i >= 4 && i <= 11) continue
     const y = 1 + ((i * 3 + frame) % 6)
@@ -83,18 +86,26 @@ function readout(g: Game) {
   if (g.message) return g.message
   if (p.ready) return 'FLIP TO MOVE I-C-E STAR'
   if (g.mode === 'accord') {
-    const mult = g.superLit ? 3 : 1
+    if (g.superLit) {
+      return 'SKY-BRIDGE SUPER ' + Math.round((3 * g.pot) / 1000) + 'K'
+    }
     return (
-      (g.superLit ? 'ABYSS SUPER ' : 'ACCORD JACKPOT ') +
-      Math.round((mult * g.pot) / 1000) +
+      'ACCORD JP ' +
+      (3 - g.jackpotsRemaining) +
+      '/3 · ' +
+      Math.round(g.pot / 1000) +
       'K'
     )
   }
   if (g.mode === 'abyss') {
-    const mult = g.superLit ? 3 : 1
+    if (g.superLit) {
+      return 'SKY-BRIDGE SUPER ' + Math.round((3 * g.pot) / 1000) + 'K'
+    }
     return (
-      (g.superLit ? 'BRIDGE SUPER ' : 'ABYSS JACKPOT ') +
-      Math.round((mult * g.pot) / 1000) +
+      'ABYSS JP ' +
+      (3 - g.jackpotsRemaining) +
+      '/3 · ' +
+      Math.round(g.pot / 1000) +
       'K'
     )
   }
@@ -122,10 +133,22 @@ function readout(g: Game) {
       '%'
     )
   }
+  if (g.obeliskBreached) {
+    return 'OBELISK BREACH 2X · PULSE ' + g.obeliskPulse + 'HZ'
+  }
   if (g.excess) return 'EXCESS ' + g.excess.toUpperCase() + ' · BALANCE TRIAD'
   if (g.outlaneExtraLit) return 'LIT OUTLANE · EXTRA BALL READY'
   if (g.save > 0) return 'BALL SAVE ' + Math.ceil(g.save) + ' SEC'
   if (p.post.up) return 'HEARTH POST ' + Math.ceil(p.post.timer) + ' SEC'
+  if (g.ledgeStokes >= 2) {
+    return (
+      'LEDGE STASH ' +
+      Math.round(g.ledgeStash / 1000) +
+      'K · PULSE ' +
+      g.obeliskPulse +
+      'HZ'
+    )
+  }
   if (g.abyssStep > 0) {
     return (
       'ABYSS ' +
@@ -150,8 +173,9 @@ function cabinetHint(game: Game, { paused, pulling }: Cabinet) {
   if (game.physics.ready) return 'Hold both to plunge'
   if (game.mode === 'transition') return '4 Flippers · Complete 8 seals'
   if (game.activeMission) return '4 Flippers · Triad ' + game.activeMission.zone
+  if (game.obeliskBreached) return '4 Flippers · Obelisk Breach open'
   if (game.excess) return '4 Flippers · Balance Triad'
-  return '4 Flippers · Triad equilibrium'
+  return '4 Flippers · 3 Ramps · Triad'
 }
 
 const modeNames = {
@@ -178,7 +202,9 @@ export function display(game: Game, cabinet: Cabinet) {
     ? 'STAB ' + Math.round(game.stability) + '%'
     : p.post.up
       ? 'POST ' + Math.ceil(p.post.timer) + 'S'
-      : ''
+      : game.obeliskBreached
+        ? 'PULSE ' + game.obeliskPulse + 'HZ'
+        : ''
   label('#best', statusTimer || 'HI ' + String(Math.max(best, game.score)).padStart(6, '0'))
 
   const plunge = p.balls.find((b) => !b.auto && b.route === 'launch')
@@ -195,7 +221,7 @@ export function display(game: Game, cabinet: Cabinet) {
           : game.goal,
   )
 
-  const skillTargets = ['I-LANE  96-100%', 'C-LANE  87-89%', 'E-LANE  75-81%']
+  const skillTargets = ['I-LANE  88-100%', 'C-LANE  81-87%', 'E-LANE  71-80%']
   label(
     '#readout',
     paused

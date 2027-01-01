@@ -1,5 +1,4 @@
-import type { Sphere } from './contact'
-import { R } from './table'
+import { R, type Sphere } from './contact'
 
 // Unit quaternion rotating the ball's local axes into the playfield frame.
 export interface Orientation {

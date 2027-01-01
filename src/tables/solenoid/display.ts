@@ -1,3 +1,4 @@
+import { label, type Cabinet } from '../../engine/cabinet'
 import type { Game } from './game'
 import { nextSeal } from './objective'
 import type { Cue } from './events'
@@ -15,7 +16,7 @@ export function celebrate(cue: Cue, tick: number) {
     arc = tick + 960
 }
 
-export function skyline(game: Game, tick: number) {
+function skyline(game: Game, tick: number) {
   const frame = Math.floor(tick / 90)
   if (frame === previous) return
   previous = frame
@@ -62,7 +63,7 @@ export function skyline(game: Game, tick: number) {
   }
 }
 
-export function readout(g: Game) {
+function readout(g: Game) {
   const p = g.physics
   if (g.gameOver) return 'BOTH FLIPS TO REPLAY'
   if (g.tilted) return 'BONUS FORFEITED'
@@ -97,4 +98,56 @@ export function readout(g: Game) {
     default:
       return 'LOCKS ' + p.locked + '/2' + total
   }
+}
+
+const mode = { phase: 'IN PHASE', surge: 'SURGE', black: 'BLACK START', victory: 'VICTORY' }
+function cabinetHint(game: Game, { paused, pulling }: Cabinet) {
+  if (paused) return 'Play paused'
+  if (game.gameOver) return 'Hold both to replay'
+  if (game.tilted) return 'Tilt'
+  if (pulling) return 'Release to plunge'
+  if (game.physics.ready) return 'Hold both to plunge'
+  if (game.physics.magnet) return 'Both flippers fire'
+  if (game.mode === 'phase') return 'Pair the ramps'
+  const exit = game.physics.upperRoute ? 'Upper' : 'Lower'
+  if (!game.canSelectRoute) return 'Right ramp · ' + exit
+  if (game.switchingRoute) return 'Switching ramp…'
+  if (game.left && game.right) return 'Right ramp · ' + exit
+  return exit + ' · Hold both to switch'
+}
+export function display(game: Game, cabinet: Cabinet) {
+  const { paused, pulling, spring, clock, best } = cabinet
+  const p = game.physics
+  label('#ball', 'BALL ' + game.ball + '/3')
+  label('#bonus', game.mode === 'single' ? 'BONUS ' + game.bonusX + 'X' : mode[game.mode])
+  const timer = p.magnet
+    ? 'FIRE ' + p.coreTime.toFixed(1)
+    : game.pairTime
+      ? 'PAIR ' + game.pairTime.toFixed(1)
+      : game.lastChance
+        ? 'LAST ' + game.lastChance.toFixed(1)
+        : game.peakTime
+          ? 'PEAK ' + game.peakTime.toFixed(1)
+          : ''
+  label('#best', timer || 'HI ' + String(Math.max(best, game.score)).padStart(6, '0'))
+  const plunge = p.balls.find((b) => !b.auto && b.route === 'launch')
+  label(
+    '#goal',
+    paused
+      ? 'PAUSED'
+      : pulling
+        ? 'POWER ' + Math.round(spring * 100) + '%'
+        : plunge
+          ? plunge.vy > 0
+            ? 'HOLD LONGER TO LAUNCH'
+            : 'WATCH THE LIT LANE'
+          : game.goal,
+  )
+  const target = ['LEFT   96-100%', 'MIDDLE   87-89%', 'RIGHT   75-81%']
+  label(
+    '#readout',
+    paused ? game.goal : pulling && game.skill >= 0 ? 'STAR  ' + target[game.skill] : readout(game),
+  )
+  skyline(game, clock)
+  label('#hint', cabinetHint(game, cabinet))
 }

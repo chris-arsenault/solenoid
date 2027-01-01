@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { Physics } from '../src/physics'
-import { R, core, inlanes, inserts, shooter, width } from '../src/table'
+import { Physics } from '../src/tables/solenoid/physics'
+import { R } from '../src/engine/contact'
+import { core, inlanes, inserts, pops, shooter, width } from '../src/tables/solenoid/table'
 
 function machine() {
   const hits: string[] = []
@@ -472,4 +473,21 @@ it('rolls over the local contour of the lamp inserts without random kicks', () =
   expect(relay[1]).toBeGreaterThan(0)
   expect(grid[1]).toBeLessThan(0)
   expect(drop(inserts[1].x - 14)).toEqual(relay)
+})
+
+it('reports a full pop cue even when the ball is already rebounding at speed', () => {
+  const cues: number[] = []
+  const p = new Physics((type, index, strength) => {
+    if (type === 'pop' && index === 0) cues.push(strength)
+  })
+  p.serve()
+  const ring = pops[0]
+  Object.assign(p.balls[0], {
+    waiting: false,
+    x: ring.x + ring.r + R - 2,
+    y: ring.y,
+    vx: 1400,
+  })
+  p.step(0.001, false, false)
+  expect(cues).toEqual([1])
 })

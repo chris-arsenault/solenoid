@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Game } from '../src/game'
+import { Game } from '../src/tables/solenoid/game'
 
 function transferToRightRamp(upper = false) {
   // A cabinet input replay. Keep the real rules, timing, ball and hardware

@@ -1,6 +1,6 @@
 # Solenoid · mechanical layout study
 
-[Open the scaled drawing](./layout-study.svg). This is the design proposal. The built table in `src/table.ts` and `src/ramps.ts` owns final dimensions after shot and clearance testing. SVG local units inside the deck group are millimetres. Print at actual size for 1∶4. The projection along the deck normal shows overlapping layers, including mutually exclusive ball positions in trough, shooter and locks.
+[Open the scaled drawing](./layout-study.svg). This is the design proposal. The built table in [table.ts](../src/tables/solenoid/table.ts) and [ramps.ts](../src/tables/solenoid/ramps.ts) owns final dimensions after shot and clearance testing. SVG local units inside the deck group are millimetres. Print at actual size for 1∶4. The projection along the deck normal shows overlapping layers, including mutually exclusive ball positions in trough, shooter and locks.
 
 ## What changes the next flip
 

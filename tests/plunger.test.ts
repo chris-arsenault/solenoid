@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
-import { Physics } from '../src/physics'
-import { drawLength, Plunger } from '../src/plunger'
-import { ballMass, shooter } from '../src/table'
+import { Physics } from '../src/tables/solenoid/physics'
+import { drawLength, Plunger } from '../src/engine/plunger'
+import { ballMass } from '../src/engine/contact'
+import { shooter } from '../src/tables/solenoid/table'
 
 function table(auto = false) {
   const events: string[] = []
@@ -36,7 +37,7 @@ it('leaves the ball seated until contact and ignores a second release mid-stroke
 })
 
 it('loses spring energy to damping and transfers opposite impulses through the rubber', () => {
-  const s = new Plunger()
+  const s = new Plunger(shooter.y)
   const { b } = table()
   s.release(1)
   // 105 g shaft, 136 N/m spring and 13 mm preload.

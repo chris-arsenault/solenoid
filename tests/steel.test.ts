@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { spinBall } from '../src/orientation'
-import { Physics } from '../src/physics'
-import { R } from '../src/table'
+import { spinBall } from '../src/engine/orientation'
+import { Physics } from '../src/tables/solenoid/physics'
+import { R } from '../src/engine/contact'
 
 function airborne() {
   const p = new Physics(() => {})

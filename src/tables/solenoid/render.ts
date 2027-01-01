@@ -1,11 +1,10 @@
-import { createSteel } from './steel'
-import { drawLength } from './plunger'
+import { createSteel, drawBallShadow } from '../../engine/steel'
+import { drawLength } from '../../engine/plunger'
 import type { Ball } from './physics'
 import type { Game } from './game'
 import { nextSeal, repairs } from './objective'
 import type { Cue } from './events'
 import {
-  R,
   banks,
   core,
   dispatch,
@@ -24,7 +23,9 @@ import {
   length,
 } from './table'
 
-import { ramps, blade, type Section } from './ramps'
+import { ramps, blade } from './ramps'
+import type { Section } from '../../engine/ramps'
+import { R } from '../../engine/contact'
 
 // Fixed oblique view, with a millimetre grid shared by artwork and collision surfaces.
 const lift = 0.66
@@ -847,7 +848,7 @@ function gateArt(game: Game) {
     segment(-33, 0, 33, 0, 3, paper)
   })
   at(spinner.x, y, 0, () => {
-    const pitch = p.spinnerAngle
+    const pitch = p.spinner.angle
     const depth = Math.cos(pitch)
     const dy = depth * cs - lift * Math.sin(pitch)
     const facing = cs * dy + sn * sn * depth
@@ -1381,7 +1382,7 @@ export async function createView(canvas: HTMLCanvasElement) {
     trackShadows()
   })
   const raised = layer(trackArt)
-  const steel = createSteel(base, lift)
+  const steel = createSteel(base, { width, length, lift, lightX: middle, lightY: 540 })
   // Keep the ball round across aspect ratios despite the foreshortened table.
   let verticalScale = 1.2
   new ResizeObserver(([{ contentRect: size }]) => {
@@ -1424,17 +1425,7 @@ export async function createView(canvas: HTMLCanvasElement) {
       }
     }
     const high = (b: Ball) => b.z >= 32.5 || b.lift !== undefined
-    for (const b of p.balls) {
-      const h = Math.max(0, b.z - R)
-      const x = b.x + b.z * 0.32,
-        y = b.y + b.z * 0.24
-      const r = R + h * 0.18
-      const shade = c.createRadialGradient(x, y, 0, x, y, r + 3)
-      shade.addColorStop(0, '#00030af0')
-      shade.addColorStop(Math.max(0.08, 0.68 - h / 120), '#00030aca')
-      shade.addColorStop(1, '#00030a00')
-      circle(x, y, r + 3, shade)
-    }
+    for (const b of p.balls) drawBallShadow(c, b)
     c.drawImage(raised, 0, 0, width, length)
     trackLights(game, time)
     for (const b of p.balls) if (!high(b)) drawBall(b, true)

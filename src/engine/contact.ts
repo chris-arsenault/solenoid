@@ -1,4 +1,6 @@
-import { R, ballMass } from './table'
+// Standard pinball steel, in millimetres and kilograms.
+export const R = 13.5
+export const ballMass = 0.08
 
 export interface Sphere {
   x: number
@@ -12,6 +14,7 @@ export interface Sphere {
   wz: number
 }
 export interface Bat {
+  length: number
   x: number
   y: number
   side: number
@@ -30,11 +33,6 @@ export interface Bat {
 }
 
 export const clamp = (t: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, t))
-const gravity = 9810,
-  pitch = (6.5 * Math.PI) / 180
-export const down = gravity * Math.sin(pitch),
-  normal = gravity * Math.cos(pitch)
-export const batLength = 78
 
 // Surface-relative impulse at a sphere contact. Angular velocity is stored
 // multiplied by the ball radius. I = 2/5 mR² gives the factor 3.5 below.
@@ -141,8 +139,8 @@ export function edge(
     dy = y2 - y
   let t = ((b.x - x) * dx + (b.y - y) * dy) / (dx * dx + dy * dy)
   if (bat) {
-    const d = Math.abs((b.x - x) * dy - (b.y - y) * dx) / batLength
-    t -= (d * (r - bat.tip)) / (batLength * batLength)
+    const d = Math.abs((b.x - x) * dy - (b.y - y) * dx) / bat.length
+    t -= (d * (r - bat.tip)) / (bat.length * bat.length)
   }
   t = clamp(t)
   const px = b.x - x - dx * t,
@@ -162,4 +160,33 @@ export function edge(
   const e = bounce > 0.7 ? bounce / (1 + 0.00015 * Math.max(0, speed)) : bounce
   if (bat) return strike(b, bat, nx, ny, rr - d, e, grip)
   return contact(b, nx, ny, nz, rr - d, e, grip)
+}
+
+// Closed sockets hold steel rigidly. A magnet alone leaves the ball free.
+export function collide(a: Sphere, b: Sphere, fixedA: boolean, fixedB: boolean) {
+  const x = a.x - b.x,
+    y = a.y - b.y,
+    z = a.z - b.z
+  const d2 = x * x + y * y + z * z
+  if (d2 >= 4 * R * R || !d2 || (fixedA && fixedB)) return
+  const d = Math.sqrt(d2)
+  if (fixedA || fixedB) {
+    const sign = fixedA ? -1 : 1
+    contact(fixedA ? b : a, (sign * x) / d, (sign * y) / d, (sign * z) / d, 2 * R - d, 0.8, 0.05)
+    return
+  }
+  const impulse = Math.max(0, (-0.96 * ((a.vx - b.vx) * x + (a.vy - b.vy) * y + (a.vz - b.vz) * z)) / d2)
+  const delta = (R - d / 2) / d
+  a.x += x * delta
+  a.y += y * delta
+  a.z += z * delta
+  b.x -= x * delta
+  b.y -= y * delta
+  b.z -= z * delta
+  a.vx += x * impulse
+  a.vy += y * impulse
+  a.vz += z * impulse
+  b.vx -= x * impulse
+  b.vy -= y * impulse
+  b.vz -= z * impulse
 }

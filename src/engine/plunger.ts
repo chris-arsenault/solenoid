@@ -1,5 +1,4 @@
-import { clamp, type Sphere } from './contact'
-import { ballMass, shooter } from './table'
+import { ballMass, clamp, type Sphere } from './contact'
 
 // The shooter trough supports the ball just ahead of the resting tip. The
 // shaft can be drawn back behind it without dragging steel down the lane.
@@ -13,6 +12,8 @@ const stroke = 59
 export const drawLength = (power: number) => stroke * clamp(power)
 
 export class Plunger {
+  constructor(private readonly restY: number) {}
+
   travel = 0
   velocity = 0
 
@@ -48,7 +49,7 @@ export class Plunger {
 
   // Equal and opposite impulses at the flat plunger tip.
   strike(b: Sphere) {
-    const face = shooter.y + this.travel
+    const face = this.restY + this.travel
     if (b.y < face) return 0
     b.y = face
     const closing = b.vy - this.velocity

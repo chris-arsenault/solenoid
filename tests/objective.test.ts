@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { Game } from '../src/game'
-import { nextSeal } from '../src/objective'
+import { Game } from '../src/tables/solenoid/game'
+import { nextSeal } from '../src/tables/solenoid/objective'
 
 function playing() {
   const game = new Game(() => {})

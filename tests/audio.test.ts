@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createRig } from 'voltaflora/rig'
-import document from '../src/audio/induction.vf?raw'
-import { Sound } from '../src/audio'
-import { Game } from '../src/game'
+import document from '../src/tables/solenoid/audio/induction.vf?raw'
+import { Sound } from '../src/tables/solenoid/audio'
+import { Game } from '../src/tables/solenoid/game'
 
 // Exercise the shipped document and controls without starting a browser
 // worklet. Only the one-shot voice is spied on, when needed.

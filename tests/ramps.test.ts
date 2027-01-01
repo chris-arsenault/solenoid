@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import { Game } from '../src/game'
-import { Physics, type Ball } from '../src/physics'
-import { ramps } from '../src/ramps'
-import { R } from '../src/table'
+import { Game } from '../src/tables/solenoid/game'
+import { Physics, type Ball } from '../src/tables/solenoid/physics'
+import { ramps } from '../src/tables/solenoid/ramps'
+import { R } from '../src/engine/contact'
 
 // Start just outside a mouth. The entrance opto, incline, crest and exit all
 // have to be traversed by the same simulated ball.

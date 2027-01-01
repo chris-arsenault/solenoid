@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
-import { Game } from '../src/game'
-import { Physics, type Ball } from '../src/physics'
-import { ramps } from '../src/ramps'
-import { R, inlanes } from '../src/table'
+import { Game } from '../src/tables/solenoid/game'
+import { Physics, type Ball } from '../src/tables/solenoid/physics'
+import { ramps } from '../src/tables/solenoid/ramps'
+import { R } from '../src/engine/contact'
+import { inlanes } from '../src/tables/solenoid/table'
 
 function shoot(b: Ball, side: number, speed: number) {
   const mouth = ramps[side].lift[0]

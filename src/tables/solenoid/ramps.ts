@@ -1,33 +1,14 @@
+import { clamp, edge } from '../../engine/contact'
+import { brake, driveMagnet } from '../../engine/magnet'
+import { cuts, downhill, RampTrack, smooth, wireRadius } from '../../engine/ramps'
 import type { Ball, Physics } from './physics'
-import { clamp, contact, edge } from './contact'
-import { R, glass, rightMouth } from './table'
-
-// Sections cut across a ribbon of steel. Wire centers are (x,y) ± (nx,ny) w/2.
-// Heights are normal to the cabinet, before the 6.5° pitch is applied.
-export interface Section {
-  x: number
-  y: number
-  z: number
-  w: number
-  nx: number
-  ny: number
-}
+import { glass, length, rightMouth, width } from './table'
 
 export interface RampState {
   lift?: number // entrance switch passed, awaiting the corresponding summit
   fork?: boolean // qualified east shot, awaiting a single exit switch
   pole?: { side: number; current: number; reported: boolean }
 }
-
-function cuts(n: number, at: (t: number) => Section) {
-  return Array.from({ length: n + 1 }, (_, i) => at(i / n))
-}
-
-function downhill(x: number, y: number, z: number, w: number): Section {
-  return { x, y, z, w, nx: -1, ny: 0 }
-}
-
-const smooth = (t: number) => t * t * (3 - 2 * t)
 
 function makeRamp(east: boolean) {
   const x = east ? 446 : 131
@@ -98,9 +79,7 @@ function makeRamp(east: boolean) {
   const lip = cuts(4, (t) => downhill(east ? 467 : 109, 792 + 16 * t, 42 - 4 * t, 34))
   return {
     lift,
-    // Slope of the clear approach shield from glass to the cage at
-    // the first turn. The mouth is open over its full height.
-    roofSlope: (glass - (bend[0].z + 38)) / (rise[0].y - bend[0].y),
+    rise,
     magnet,
     // The shallower west turn keeps the ball closer to the pole. Use a
     // narrower pole piece there so an energetic transfer can still run on.
@@ -113,6 +92,15 @@ function makeRamp(east: boolean) {
 }
 
 export const ramps = [makeRamp(false), makeRamp(true)]
+
+const track = new RampTrack(width, length)
+for (const ramp of ramps) {
+  track.add(ramp.rise, glass)
+  track.add(ramp.lift.slice(ramp.rise.length - 1))
+  track.add(ramp.fork)
+  track.add(ramp.return)
+  track.add(ramp.upper)
+}
 
 const pivot = { x: 556, y: 306, z: 72 }
 export function blade(upper: boolean) {
@@ -132,141 +120,6 @@ export function updateDiverter(machine: Physics) {
   machine.hit('gate', 1, 0.7, 0.9, -1)
 }
 
-const wireRadius = 2
-function wire(c: Section, sign: number) {
-  return { x: c.x + (sign * c.nx * c.w) / 2, y: c.y + (sign * c.ny * c.w) / 2 }
-}
-
-interface Patch {
-  a: Section
-  b: Section
-  roofSlope: number
-  minZ: number
-  maxZ: number
-  left: ReturnType<typeof wire>
-  leftEnd: ReturnType<typeof wire>
-  right: ReturnType<typeof wire>
-  rightEnd: ReturnType<typeof wire>
-}
-
-// Broad phase for the 1 ms solver. Adjacent track cuts and both their
-// side rails are looked up together. Overlapping decks remain independent.
-const cells: Patch[][] = Array.from({ length: 13 * 18 }, () => [])
-const cell = (x: number, y: number) => Math.floor(x / 50) + 13 * Math.floor(y / 50)
-for (const ramp of ramps) {
-  for (const strip of [ramp.lift, ramp.fork, ramp.return, ramp.upper]) {
-    for (let i = 1; i < strip.length; i++) {
-      const a = strip[i - 1],
-        b = strip[i]
-      const rising = strip === ramp.lift && a.nx === 1 && b.nx === 1
-      const p = {
-        a,
-        b,
-        roofSlope: rising ? ramp.roofSlope : 0,
-        minZ: Math.min(a.z, b.z) - R - 3,
-        maxZ: rising ? glass : Math.max(a.z, b.z) + 39 + R,
-        left: wire(a, -1),
-        leftEnd: wire(b, -1),
-        right: wire(a, 1),
-        rightEnd: wire(b, 1),
-      }
-      const xs = [p.left.x, p.leftEnd.x, p.right.x, p.rightEnd.x]
-      const ys = [p.left.y, p.leftEnd.y, p.right.y, p.rightEnd.y]
-      for (
-        let x = Math.max(0, Math.floor((Math.min(...xs) - 18) / 50));
-        x * 50 <= Math.max(...xs) + 18;
-        x++
-      ) {
-        for (let y = Math.floor((Math.min(...ys) - 18) / 50); y * 50 <= Math.max(...ys) + 18; y++) {
-          cells[x + 13 * y].push(p)
-        }
-      }
-    }
-  }
-}
-
-// Locate the sphere over the strip between the cuts. Signed cut distances
-// give the height interpolation and its derivatives, including in a U-turn.
-function surface(b: Ball, p: Patch) {
-  const a = p.a,
-    c = p.b
-  const u = (b.x - a.x) * a.ny - (b.y - a.y) * a.nx
-  const v = (b.y - c.y) * c.nx - (b.x - c.x) * c.ny
-  if (u < 0 || v < 0 || u + v < 0.001) return false
-  const t = u / (u + v)
-  const nx = a.nx + (c.nx - a.nx) * t,
-    ny = a.ny + (c.ny - a.ny) * t
-  const across = (b.x - a.x - (c.x - a.x) * t) * nx + (b.y - a.y - (c.y - a.y) * t) * ny
-  if (Math.abs(across) > (a.w + (c.w - a.w) * t) / 2) return false
-  const height = a.z + (c.z - a.z) * t
-  const slope = (c.z - a.z) / (u + v)
-  const nz = 1 / Math.sqrt(1 + slope * slope)
-  const gap = (b.z - height) * nz
-  if (gap < 0) {
-    if (gap > -R - 2) contact(b, ny * slope * nz, -nx * slope * nz, -nz, R + 2 + gap, 0.14, 0.05)
-    return true
-  }
-  if (gap < R) contact(b, -ny * slope * nz, nx * slope * nz, nz, R - gap, 0.04, 0.11)
-  // An airborne entrance meets the underside of the approach shield
-  // before the first turn. Beyond that, the cage follows the track.
-  if (p.roofSlope) {
-    const scale = 1 / Math.hypot(1, p.roofSlope)
-    const clearance = (glass + (b.y - 465) * p.roofSlope - b.z) * scale
-    if (clearance < R) contact(b, 0, p.roofSlope * scale, -scale, R - clearance, 0.15, 0.05)
-  } else if (height > 23 && gap > 38 - R)
-    contact(b, ny * slope * nz, -nx * slope * nz, -nz, gap - 38 + R, 0.15, 0.05)
-  return true
-}
-
-function sideRails(b: Ball, p: Patch) {
-  if (b.z < p.minZ + 3) return 0
-  const l = edge(b, p.left.x, p.left.y, p.leftEnd.x, p.leftEnd.y, wireRadius, 0.15, 0.045)
-  const r = edge(b, p.right.x, p.right.y, p.rightEnd.x, p.rightEnd.y, wireRadius, 0.15, 0.045)
-  return Math.max(l, r)
-}
-
-// Speed-proportional current produces quadratic drag opposing translation
-// and spin. Integrate dv/ds = -k v over the portion of the step on the
-// strip. Neither return heading nor speed is prescribed.
-function brake(b: Ball, dt: number, k: number, prevY: number, start: number, end: number) {
-  const y0 = Math.min(prevY, b.y)
-  const y1 = Math.max(prevY, b.y)
-  if (y0 > end || y1 < start) return
-  const fraction = y1 > y0 ? (Math.min(y1, end) - Math.max(y0, start)) / (y1 - y0) : 1
-  const drag = Math.exp(-k * dt * fraction * Math.hypot(b.vx, b.vy, b.vz))
-  b.vx *= drag
-  b.vy *= drag
-  b.vz *= drag
-  b.wx *= drag
-  b.wy *= drag
-  b.wz *= drag
-}
-
-// A pole beneath the rail pulls the steel down and toward its center.
-// Late current buildup, lateral error and air under the ball all
-// reduce the available braking distance.
-// Eddy losses bleed off speed and spin. Resolve the pull before surface
-// contact so the rail carries the extra normal load.
-function attract(b: Ball, ramp: (typeof ramps)[number], current: number, dt: number) {
-  const { magnet: pole, poleRadius } = ramp
-  const x = pole.x - b.x,
-    y = pole.y - b.y,
-    z = pole.z - b.z
-  const distance = x * x + y * y + z * z
-  const field = (current * clamp(1 - (distance - R * R) / (poleRadius * poleRadius))) ** 2
-  if (!field) return false
-  const pull = 2800 * field * dt
-  const drag = Math.exp(-64 * field * dt)
-  const spin = Math.exp(-28 * field * dt)
-  b.vx = (b.vx + x * pull) * drag
-  b.vy = (b.vy + y * pull) * drag
-  b.vz = (b.vz + z * pull) * drag
-  b.wx *= spin
-  b.wy *= spin
-  b.wz *= spin
-  return true
-}
-
 // The opto powers the magnet. A capture indication leaves the steel
 // free to roll, respond to nudges or be knocked out by another ball.
 export function rampField(b: Ball, dt: number, machine: Physics) {
@@ -275,12 +128,9 @@ export function rampField(b: Ball, dt: number, machine: Physics) {
   const held = b.held === 'hold'
   const powered =
     machine.captureRamp && !machine.disabled && (held || (!coil.reported && machine.holdSide < 0))
-  // Rise and decay of the coil current. Force scales with its square.
-  const tau = powered ? 0.006 : 0.003
-  coil.current += (Number(powered) - coil.current) * (1 - Math.exp(-dt / tau))
   const ramp = ramps[coil.side]
   const m = ramp.magnet
-  const inside = attract(b, ramp, coil.current, dt)
+  const inside = driveMagnet(b, m, ramp.poleRadius, coil, powered, dt)
   if (!inside || coil.current < 0.001) b.pole = undefined
   if (coil.reported) {
     if (held && (!inside || !powered)) machine.releaseHolds()
@@ -310,18 +160,9 @@ export function rampContact(
   machine: Physics,
 ) {
   if (b.y > 835) return
-  const local = cells[cell(b.x, b.y)]
-  if (!local?.length) return
   const pan = clamp((b.x - 288) / 288, -1, 1)
-  let touching = false,
-    impact = 0
-  for (const p of local) {
-    // The solid ascent has clear side panels up to the glass. The turns
-    // and descending cages have open space for traffic above and below.
-    if (b.z < p.minZ || b.z > p.maxZ) continue
-    impact = Math.max(impact, sideRails(b, p))
-    if (!touching) touching = surface(b, p)
-  }
+  let impact = track.contact(b)
+  if (impact === undefined) return
   if (inDiverter(b)) {
     const [a, c] = blade(machine.upperRoute)
     impact = Math.max(impact, edge(b, a.x, a.y, c.x, c.y, wireRadius, 0.1, 0.045))

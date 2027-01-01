@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { batLength, edge, type Bat, type Sphere } from '../src/contact'
-import { driveBat, makeBat } from '../src/flipper'
-import { R, ballMass, pivots } from '../src/table'
+import { R, ballMass, edge, type Bat, type Sphere } from '../src/engine/contact'
+import { driveBat, makeBat } from '../src/engine/flipper'
+import { pivots } from '../src/tables/solenoid/table'
 
 function drive(f: Bat, on: boolean, ms: number) {
   const p = pivots.find((pivot) => pivot.x === f.x)!
@@ -12,7 +12,7 @@ function drive(f: Bat, on: boolean, ms: number) {
 function incoming(f: Bat, at: number, speed: number): Sphere {
   const dx = Math.cos(f.angle)
   const dy = Math.sin(f.angle)
-  const offset = R + f.r + ((f.tip - f.r) * at) / batLength - 0.04
+  const offset = R + f.r + ((f.tip - f.r) * at) / f.length - 0.04
   return {
     x: f.x + f.side * (dx * at + dy * offset),
     y: f.y + dy * at - dx * offset,

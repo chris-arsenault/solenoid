@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import type { Hit, Switch } from '../src/events'
-import { Game } from '../src/game'
+import type { Hit, Switch } from '../src/tables/solenoid/events'
+import { Game } from '../src/tables/solenoid/game'
 
 // The fixture owns the inventory. Tests can delay any feed or rack release,
 // emit simultaneous contacts, and inspect what the rules ask the coils to do.
@@ -103,7 +103,7 @@ class Table {
     if (type === 'ramp' && this.captureRamp && this.holdSide < 0) this.send('hold', index, id)
   }
 }
-vi.mock('../src/physics', () => ({
+vi.mock('../src/tables/solenoid/physics', () => ({
   get Physics() {
     return Table
   },

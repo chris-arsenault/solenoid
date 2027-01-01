@@ -1,6 +1,7 @@
-import type { Ball } from './physics'
-import { R, width, length } from './table'
-import { clamp } from './contact'
+import { R, clamp, type Sphere } from './contact'
+import type { Orientation } from './orientation'
+
+type Steel = Sphere & { orientation?: Orientation }
 
 // A small sphere rasterized in orthographic view. Each sample has a world
 // normal and a reflected ray. Only the surface finish rotates with the ball.
@@ -48,7 +49,22 @@ function sphere(lift: number, rgba: Uint8ClampedArray) {
   return samples
 }
 
-export function createSteel(base: HTMLCanvasElement, lift: number) {
+export function createSteel(
+  base: HTMLCanvasElement,
+  {
+    width,
+    length,
+    lift,
+    lightX,
+    lightY,
+  }: {
+    width: number
+    length: number
+    lift: number
+    lightX: number
+    lightY: number
+  },
+) {
   const surface = document.createElement('canvas')
   surface.width = surface.height = size
   const ctx = surface.getContext('2d')!
@@ -56,8 +72,8 @@ export function createSteel(base: HTMLCanvasElement, lift: number) {
   const rgba = frame.data
   // Read the static playfield once, at lower resolution than the artwork.
   const mirror = document.createElement('canvas')
-  const mw = width / 2,
-    mh = length / 2
+  const mw = Math.ceil(width / 2),
+    mh = Math.ceil(length / 2)
   mirror.width = mw
   mirror.height = mh
   const deck = mirror.getContext('2d')!
@@ -65,7 +81,7 @@ export function createSteel(base: HTMLCanvasElement, lift: number) {
   const ink = deck.getImageData(0, 0, mw, mh).data
   const samples = sphere(lift, rgba)
 
-  return (out: CanvasRenderingContext2D, b: Ball, x: number, y: number, verticalScale: number) => {
+  return (out: CanvasRenderingContext2D, b: Steel, x: number, y: number, verticalScale: number) => {
     const { w, x: i, y: j, z: k } = b.orientation ?? { w: 1, x: 0, y: 0, z: 0 }
     // First two columns of the rotation matrix. Project the world normal
     // onto them to locate the scribed rings and punch mark on the ball.
@@ -81,8 +97,8 @@ export function createSteel(base: HTMLCanvasElement, lift: number) {
       if (rz >= 0) {
         // A pair of long luminaires flanking the glass and a diffuse ceiling.
         const distance = 640 - b.z - R * nz
-        const u = (b.x - 288 + R * nx) * rz + rx * distance
-        const v = (b.y - 540 + R * ny) * rz + ry * distance
+        const u = (b.x - lightX + R * nx) * rz + rx * distance
+        const v = (b.y - lightY + R * ny) * rz + ry * distance
         const strip =
           clamp((94 * rz - Math.abs(Math.abs(u) - 300 * rz)) / 25) * clamp((840 * rz - Math.abs(v)) / 36)
         const light = Math.min(1, rz * 1.23)
@@ -125,4 +141,20 @@ export function createSteel(base: HTMLCanvasElement, lift: number) {
     ctx.putImageData(frame, 0, 0)
     out.drawImage(surface, x - span / 2, y - (span * verticalScale) / 2, span, span * verticalScale)
   }
+}
+
+// A rising ball casts a wider, softer shadow on the wood.
+export function drawBallShadow(c: CanvasRenderingContext2D, b: Sphere) {
+  const h = Math.max(0, b.z - R)
+  const x = b.x + b.z * 0.32,
+    y = b.y + b.z * 0.24
+  const r = R + h * 0.18
+  const shade = c.createRadialGradient(x, y, 0, x, y, r + 3)
+  shade.addColorStop(0, '#00030af0')
+  shade.addColorStop(Math.max(0.08, 0.68 - h / 120), '#00030aca')
+  shade.addColorStop(1, '#00030a00')
+  c.beginPath()
+  c.arc(x, y, r + 3, 0, Math.PI * 2)
+  c.fillStyle = shade
+  c.fill()
 }

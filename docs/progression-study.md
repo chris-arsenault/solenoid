@@ -20,7 +20,7 @@ The manuals establish mechanisms and rules. The retrospective guides add strateg
 
 ## Why replace the existing progression
 
-In the starting version of [game.ts](../src/game.ts) at `94a0721`, the four drops, Core, single ramp and Core again form one ordered sequence. The first lock is electronic. The same ball leaves the magnet and the other two appear later from the launcher. Surge repeats orbit, ramp and Core in order. A six-second combo, ten-hit playfield multiplier and top-lane bonus offer side scores. The ordinary shots rarely alter what equipment will do on the next return. A skilled ramp player and a player hunting locks eventually have to play the same route.
+In the starting version of `src/game.ts` at `94a0721`, the four drops, Core, single ramp and Core again form one ordered sequence. The first lock is electronic. The same ball leaves the magnet and the other two appear later from the launcher. Surge repeats orbit, ramp and Core in order. A six-second combo, ten-hit playfield multiplier and top-lane bonus offer side scores. The ordinary shots rarely alter what equipment will do on the next return. A skilled ramp player and a player hunting locks eventually have to play the same route.
 
 The new table lets either player restore part of the station from the first flip. A repair changes which shots can win the multiball. A lock gives up a spare that could have powered a two-ball event. The dramatic finish tests the player on choices learned along the way.
 

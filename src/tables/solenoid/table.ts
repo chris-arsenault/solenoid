@@ -1,17 +1,19 @@
+import { makeDeck } from '../../engine/deck'
+import type { Pivot } from '../../engine/flipper'
+import type { Rail } from '../../engine/rails'
+
 // Millimetres in the inclined deck's frame. Positive y runs downhill, z is
 // normal to the wood. X=288 is the center of play, excluding the shooter.
-export const R = 13.5
-export const ballMass = 0.08 // kg
 export const width = 626,
   length = 1180,
   glass = 138
 export const shooter = { x: 592, y: 1054 }
-export const core = { x: 288, y: 460, r: 42 }
-export const dispatch = { x: 52, y: 570 }
+export const core = { x: 288, y: 460, r: 42, range: 26, width: 26 }
+export const dispatch = { x: 52, y: 570, range: 33, width: 19 }
 export const spinner = { x: 67, y: 407, x1: 35, y1: 415, x2: 99, y2: 399 }
 export const rack = [
-  { x: 216, y: 353 },
-  { x: 216, y: 395 },
+  { x: 216, y: 353, range: 39 },
+  { x: 216, y: 395, range: 39 },
 ]
 export const pops = [
   { x: 228, y: 200, r: 23 },
@@ -28,21 +30,50 @@ export const inserts = [0.14, -0.1, 0.08, -0.13].map((height, i) => ({
   ry: 22,
   height,
 }))
+export const deck = makeDeck(width, glass, 6.5, [
+  { x: 294, y: 743, height: -0.32, rx: 265, ry: 291 },
+  ...inserts,
+])
 export const outlanes = [65, 511].map((x) => ({ x, y: 876 }))
 // Crank radius in mm and peak coil torque in N m at the shaft.
-export const pivots = [
-  { x: 187, y: 1002, side: 1, rest: 26, raised: -36, crank: 39, torque: 1.9 },
-  { x: 389, y: 1002, side: -1, rest: 26, raised: -36, crank: 39, torque: 1.9 },
-  { x: 500, y: 568, side: -1, rest: 80, raised: 13, crank: 29, torque: 1.06 },
+export const pivots: (Pivot & { button: 'left' | 'right' })[] = [
+  {
+    x: 187,
+    y: 1002,
+    length: 78,
+    button: 'left',
+    side: 1,
+    rest: 26,
+    raised: -36,
+    crank: 39,
+    torque: 1.9,
+  },
+  {
+    x: 389,
+    y: 1002,
+    length: 78,
+    button: 'right',
+    side: -1,
+    rest: 26,
+    raised: -36,
+    crank: 39,
+    torque: 1.9,
+  },
+  {
+    x: 500,
+    y: 568,
+    length: 78,
+    button: 'right',
+    side: -1,
+    rest: 80,
+    raised: 13,
+    crank: 29,
+    torque: 1.06,
+  },
 ]
 
 type Kind = 'guide' | 'rubber' | 'sling' | 'drop' | 'bank' | 'zinger' | 'gate' | 'shutter'
-export interface Wall {
-  x: number
-  y: number
-  x2: number
-  y2: number
-  r: number
+export interface Wall extends Rail {
   kind: Kind
   index: number
 }

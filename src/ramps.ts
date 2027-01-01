@@ -1,6 +1,6 @@
 import type { Ball, Physics } from './physics'
 import { clamp, contact, edge } from './contact'
-import { R, glass } from './table'
+import { R, glass, rightMouth } from './table'
 
 // Sections cut across a ribbon of steel. Wire centers are (x,y) ± (nx,ny) w/2.
 // Heights are normal to the cabinet, before the 6.5° pitch is applied.
@@ -34,11 +34,13 @@ function makeRamp(east: boolean) {
   const y = east ? 173 : 240
   const r = east ? 45 : 47.5
   const top = east ? 86 : 76
+  const entrance = east ? (rightMouth.left + rightMouth.right) / 2 : 150
+  const width = east ? rightMouth.right - rightMouth.left : 70
   const rise = cuts(28, (t) => ({
-    x: x + (east ? -20 : 19) * (1 - t) ** 2,
+    x: x + (entrance - x) * (1 - t) ** 2,
     y: 465 + (y - 465) * t,
     z: (top - 4) * smooth(t),
-    w: 48 + 22 * (1 - t) ** 2,
+    w: 48 + (width - 48) * (1 - t) ** 2,
     nx: 1,
     ny: 0,
   }))

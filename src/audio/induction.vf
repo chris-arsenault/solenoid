@@ -22,7 +22,7 @@ Set stroke.Decay to 155 ms
 Set stroke.Sustain to 38%
 Set stroke.Release to 55 ms
 Add vca as weight
-Set weight.Level to 0.42
+Set weight.Level to 0.38
 Connect note.Pitch to motor.Pitch
 Connect note.Gate to stroke.Gate
 Connect motor.Out to choke.In
@@ -32,6 +32,8 @@ Connect stroke.Env to weight.CV
 Connect weight.Out to instrument
 Map energy.A to choke.Cutoff by 0.32 with {"slew":60}
 Map energy.A to choke.Res by 0.18 with {"slew":60}
+# Ease back the bass as the filter opens to keep the hook clear.
+Map energy.A to weight.Level by -0.16 with {"slew":60}
 Map note.Velocity to weight.Level by 0.22
 
 Instrument 2 "Stator"
@@ -43,10 +45,10 @@ Set arc.Blend to 30%
 Add env as flash
 Set flash.Attack to 6 ms
 Set flash.Decay to 205 ms
-Set flash.Sustain to 24%
-Set flash.Release to 160 ms
+Set flash.Sustain to 48%
+Set flash.Release to 120 ms
 Add vca as wire
-Set wire.Level to 0.16
+Set wire.Level to 0.19
 Connect note.Pitch to arc.Pitch
 Connect note.Gate to flash.Gate
 Connect arc.Out to wire.In
@@ -83,20 +85,20 @@ Instrument 4 "Beacon"
 Voices 2
 Add osc as lamp
 Set lamp.Wave to Tri
-Set lamp.Fine to -5 ct
+Set lamp.Fine to -3 ct
 Add env as glint
 Set glint.Attack to 9 ms
 Set glint.Decay to 180 ms
 Set glint.Sustain to 46%
 Set glint.Release to 155 ms
 Add vca as beam
-Set beam.Level to 0.14
+Set beam.Level to 0.11
 Connect note.Pitch to lamp.Pitch
 Connect note.Gate to glint.Gate
 Connect lamp.Out to beam.In
 Connect glint.Env to beam.CV
 Connect beam.Out to instrument
-Map note.Velocity to beam.Level by 0.16
+Map note.Velocity to beam.Level by 0.12
 
 Sketch "Ignition"
 Bars 1
@@ -113,317 +115,350 @@ Tempo 116
 Meter 4/4
 Loop bars 1 to 16
 
-# The default order exposes the full phrase bank. States voice the table
-# from these same parts, so the transport keeps rolling across mode changes.
+# A (1-8) in F# Dorian. F#m7 B7 Emaj9 C#m7. Repeat with an E turnaround.
+# B (9-16) is written in the same degrees. Chorus remaps them to A major
+# on the downbeat for A F#m D E, then a higher answer and a drum break.
+# Reprise raises all four instruments a tone on the next trip around.
 Notes "Flywheel"
 Key F# Dorian
 Instrument order 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
 Pattern 1
-Play F#2 at 0 for 6
-Play C#3 at 10 for 1 velocity 0.5
-Play E3 at 14 for 1 velocity 0.45
-Pattern 2
-Play B2 at 0 for 6
-Play E2 at 8 for 3
-Play F#2 at 12 for 1
-Pattern 3
-Play F#2 at 0 for 2 accent
-Play F#2 at 3 for 1
+Play F#2 at 0 for 3 accent
+Play F#2 at 3 for 1 velocity 0.51
 Play C#3 at 6 for 2
 Play F#3 at 9 for 1
 Play F#2 at 11 for 2
 Play E3 at 14 for 1
+Pattern 2
+Play B2 at 0 for 2 accent
+Play B2 at 3 for 1
+Play F#2 at 6 for 2
+Play B2 at 8 for 3
+Play A2 at 12 for 1
+Play F#2 at 14 for 1
+Pattern 3
+Play E2 at 0 for 3 accent
+Play E3 at 3 for 1
+Play B2 at 6 for 1
+Play G#2 at 8 for 2
+Play B2 at 11 for 2
+Play E3 at 14 for 1
 Pattern 4
-Play F#2 at 0 for 3
-Play A2 at 4 for 1
-Play C#3 at 6 for 1
-Play E3 at 8 for 2
-Play B2 at 11 for 1
+Play C#2 at 0 for 3 accent
+Play G#2 at 4 for 1
+Play C#3 at 6 for 2
+Play B2 at 9 for 1
+Play C#3 at 11 for 1
 Play E2 at 14 for 2
 Pattern 5
-Play B2 at 0 for 2
-Play B2 at 3 for 1
-Play F#3 at 6 for 2
-Play D#3 at 9 for 1
-Play B2 at 11 for 2
-Play A2 at 14 for 1
+Play F#2 at 0 for 2 accent
+Play C#3 at 2 for 1
+Play F#3 at 5 for 2
+Play C#3 at 7 for 1
+Play F#2 at 9 for 1
+Play A2 at 11 for 2
+Play C#3 at 14 for 1
 Pattern 6
-Play E2 at 0 for 3
-Play E3 at 4 for 1
-Play B2 at 6 for 1
-Play E2 at 8 for 2
-Play G#2 at 11 for 1
-Play A2 at 12 for 1
-Play C#3 at 14 for 1
+Play B2 at 0 for 2 accent
+Play B2 at 2 for 1
+Play F#2 at 5 for 2
+Play B2 at 8 for 2
+Play D#3 at 10 for 1
+Play B2 at 13 for 1
+Play F#2 at 15 for 1
 Pattern 7
-Play A2 at 0 for 2
-Play A2 at 3 for 1
-Play E3 at 6 for 2
-Play G#2 at 8 for 3
-Play B2 at 12 for 2
+Play E2 at 0 for 2 accent
+Play B2 at 2 for 1
+Play E3 at 5 for 2
+Play G#2 at 8 for 1
+Play B2 at 10 for 2
+Play E3 at 13 for 1
+Play B2 at 15 for 1
 Pattern 8
-Play B2 at 0 for 3
-Play F#2 at 4 for 1
-Play B2 at 6 for 1
-Play D#3 at 8 for 2
-Play C#3 at 11 for 2
-Play B2 at 14 for 2
-Pattern 9
-Play E2 at 0 for 2
-Play B2 at 3 for 2
-Play E3 at 6 for 1
-Play C#3 at 8 for 5 with {"slides":[[0.68,-7]]}
-Pattern 10
-Play C#3 at 0 for 1
-Play C#2 at 2 for 2
-Play C#3 at 4 for 1
-Play C#2 at 6 for 1
-Play C#3 at 8 for 1
-Play C#2 at 10 for 2
-Play E3 at 12 for 1
-Play C#2 at 14 for 1
-Pattern 11
-Play C#3 at 0 for 1
-Play C#2 at 2 for 2
-Play C#3 at 4 for 1
-Play C#2 at 6 for 1
-Play E2 at 8 for 1
-Play G#2 at 10 for 1
-Play B2 at 12 for 1
-Play C#3 at 14 for 1
-Pattern 12
-Play F#2 at 0 for 1
-Play F#3 at 2 for 1
-Play F#2 at 3 for 1
-Play F#2 at 5 for 2
-Play A2 at 8 for 1
-Play E3 at 10 for 1
-Play A2 at 11 for 1
-Play A2 at 13 for 2
-Pattern 13
-Play B2 at 0 for 1
-Play F#3 at 2 for 1
-Play B2 at 3 for 1
-Play B2 at 5 for 2
-Play C#3 at 8 for 1
-Play B2 at 10 for 1
-Play A2 at 12 for 1
-Play G#2 at 14 for 1
-Pattern 14
-Play F#2 at 0 for 1
-Play F#3 at 2 for 1
-Play F#2 at 3 for 1
-Play F#2 at 5 for 2
-Play E2 at 8 for 1
-Play E3 at 10 for 1
-Play E2 at 11 for 1
-Play E2 at 13 for 2
-Pattern 15
-Play D#2 at 0 for 2
-Play D#3 at 3 for 2
-Play F#2 at 6 for 1
-Play C#3 at 8 for 1
-Play C#2 at 10 for 2
+Play E2 at 0 for 4 accent
+Play B2 at 6 for 2
+Play E3 at 8 for 2
 Play E2 at 12 for 1
-Play E3 at 14 for 1
+Play G#2 at 14 for 1
+Pattern 9
+Play F#2 at 0 for 6 accent
+Play C#3 at 8 for 3
+Play F#3 at 12 for 2
+Play E3 at 15 for 1 velocity 0.51
+Pattern 10
+Play D#2 at 0 for 6 accent
+Play A2 at 8 for 3
+Play D#3 at 11 for 2
+Play C#3 at 14 for 1
+Pattern 11
+Play B1 at 0 for 5 accent
+Play F#2 at 6 for 1
+Play B2 at 8 for 3
+Play C#3 at 12 for 1
+Play D#3 at 14 for 1
+Pattern 12
+Play C#2 at 0 for 4 accent
+Play G#2 at 6 for 2
+Play C#3 at 8 for 3
+Play G#2 at 12 for 1
+Play E2 at 14 for 1
+Pattern 13
+Play F#2 at 0 for 4 accent
+Play C#3 at 4 for 1
+Play F#3 at 6 for 2
+Play C#3 at 8 for 2
+Play F#2 at 11 for 1
+Play G#2 at 13 for 1
+Play A2 at 15 for 1
+Pattern 14
+Play D#2 at 0 for 4 accent
+Play A2 at 4 for 1
+Play D#3 at 6 for 2
+Play A2 at 8 for 2
+Play D#2 at 10 for 1
+Play F#2 at 12 for 1
+Play A2 at 14 for 1
+Pattern 15
+Play B1 at 0 for 4 accent
+Play F#2 at 4 for 1
+Play B2 at 6 for 2
+Play F#2 at 8 for 2
+Play B2 at 10 for 1
+Play C#3 at 12 for 1
+Play D#3 at 14 for 1
 Pattern 16
-Play F#2 at 0 for 7
-Play F#3 at 8 for 1 velocity 0.5
-Play F#2 at 10 for 4
-Play G#2 at 15 for 1 velocity 0.45
+Play C#2 at 0 for 4 accent
+Play G#2 at 4 for 1
+Play C#3 at 6 for 2
+Play C#2 at 8 for 2
+Play E2 at 14 for 2
 
 Instrument 2 notes
 Key F# Dorian
-Instrument order 1 2 3 4 5 6 7 8 9 10 11 12 13 14 16 15
+Instrument order 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
 Pattern 1
-Play C#4 at 2 for 8 velocity 0.55
-Play A4 at 2 for 8 velocity 0.45
-Pattern 2
-Play D#4 at 2 for 6 velocity 0.55
-Play G#4 at 10 for 4 velocity 0.45
-Pattern 3
-Play C#4 at 2 for 2
-Play A4 at 2 for 2
-Play B4 at 7 for 1
-Play A4 at 10 for 2
-Play F#4 at 13 for 2
-Pattern 4
-Play E4 at 4 for 2
-Play G#4 at 4 for 2
-Play C#4 at 9 for 5 with {"vibrato":[0.18,5,0.52]}
-Pattern 5
-Play D#4 at 2 for 2
-Play A4 at 2 for 2
-Play B4 at 7 for 1
-Play C#5 at 10 for 2
-Play B4 at 13 for 2
-Pattern 6
-Play G#4 at 4 for 3
-Play B4 at 4 for 3
-Play G#4 at 10 for 1
-Play E4 at 12 for 2
-Pattern 7
-Play E4 at 1 for 3
-Play C#5 at 1 for 3
-Play G#4 at 7 for 2
-Play B4 at 10 for 3
-Pattern 8
-Play B4 at 2 for 2
-Play F#4 at 5 for 2
-Play D#4 at 8 for 4
-Play B3 at 14 for 1
-Pattern 9
-Play E4 at 0 for 3
-Play G#4 at 3 for 3
-Play B4 at 6 for 1
-Play E5 at 8 for 3
+Play C#5 at 0 for 2 accent
+Play A4 at 3 for 1
+Play F#4 at 5 for 3
+Play E5 at 9 for 2 accent
 Play C#5 at 12 for 3
-Pattern 10
-Play E4 at 1 for 1
-Play G#4 at 4 for 1
-Play C#5 at 7 for 1
-Play B4 at 9 for 1
-Play G#4 at 12 for 1
-Play E4 at 15 for 1
-Pattern 11
-Play F#4 at 1 for 1
-Play G#4 at 4 for 1
-Play C#5 at 7 for 1
-Play E5 at 9 for 1
-Play C#5 at 12 for 1
+Pattern 2
+Play D#5 at 0 for 2 accent
+Play B4 at 3 for 1
+Play G#4 at 5 for 2
+Play F#4 at 8 for 3
+Play A4 at 14 for 1 velocity 0.51
 Play B4 at 15 for 1
+Pattern 3
+Play G#4 at 0 for 2 accent
+Play E4 at 3 for 1
+Play B4 at 5 for 3
+Play F#5 at 9 for 2 accent
+Play E5 at 12 for 3
+Pattern 4
+Play C#5 at 0 for 5 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play B4 at 6 for 2 velocity 0.51
+Play G#4 at 8 for 3
+Play B4 at 14 for 1 velocity 0.51
+Pattern 5
+Play C#5 at 0 for 2 accent
+Play A4 at 3 for 1
+Play F#4 at 5 for 3
+Play E5 at 9 for 1 accent
+Play F#5 at 10 for 2
+Play C#5 at 12 for 3
+Pattern 6
+Play D#5 at 0 for 2 accent
+Play B4 at 3 for 1
+Play G#4 at 5 for 2
+Play A4 at 8 for 2
+Play B4 at 10 for 3
+Play F#4 at 14 for 1 velocity 0.51
+Pattern 7
+Play G#4 at 0 for 3
+Play B4 at 4 for 1
+Play E5 at 6 for 4 accent
+Play D#5 at 11 for 1
+Play B4 at 12 for 3
+Pattern 8
+Play G#4 at 0 for 4
+Play B4 at 6 for 2
+Play E5 at 8 for 3 accent
+Play B4 at 12 for 1 velocity 0.51
+Play C#5 at 13 for 1
+Play E5 at 14 for 1
+Play G#5 at 15 for 1
+Pattern 9
+Play F#5 at 0 for 7 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play C#5 at 8 for 4
+Play B4 at 12 for 2 velocity 0.51
+Play A4 at 14 for 2
+Pattern 10
+Play A4 at 0 for 6 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play G#4 at 8 for 2 velocity 0.51
+Play A4 at 10 for 2
+Play C#5 at 12 for 3
+Pattern 11
+Play D#5 at 0 for 7 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play B4 at 8 for 4
+Play A4 at 12 for 2 velocity 0.51
+Play G#4 at 14 for 2
 Pattern 12
-Play F#4 at 0 for 3
-Play C#5 at 0 for 3
-Play F#5 at 5 for 2
-Play E5 at 8 for 2
-Play C#5 at 11 for 2
-Play A4 at 14 for 1
+Play G#4 at 0 for 5 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play F#4 at 6 for 2
+Play E4 at 8 for 4
+Play G#4 at 14 for 1
+Play C#5 at 15 for 1
 Pattern 13
-Play B4 at 0 for 3
-Play F#5 at 0 for 3
-Play D#5 at 5 for 2
-Play C#5 at 8 for 6 with {"vibrato":[0.25,6,0.4]}
+Play F#5 at 0 for 7 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play C#5 at 8 for 3
+Play F#5 at 11 for 1
+Play G#5 at 12 for 3
 Pattern 14
-Play F#4 at 0 for 2
-Play B4 at 0 for 2
-Play A4 at 3 for 2
-Play F#4 at 6 for 1
-Play E4 at 8 for 3
-Play G#4 at 11 for 1
-Play B4 at 12 for 1
-Play C#5 at 14 for 1
+Play A5 at 0 for 6 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play G#5 at 7 for 1 velocity 0.51
+Play F#5 at 8 for 3
+Play C#5 at 12 for 3
 Pattern 15
-Play F#3 at 0 for 7
-Play A3 at 3 for 4 velocity 0.6
-Play E4 at 6 for 4 velocity 0.5
-Play C#4 at 10 for 5
-Play G#3 at 10 for 5 velocity 0.5
+Play D#5 at 0 for 5 velocity 0.94 with {"vibrato":[0.12,5.6,0.32]}
+Play C#5 at 6 for 2
+Play B4 at 8 for 4
+Play F#4 at 12 for 2
+Play A4 at 14 for 2
 Pattern 16
-Play F#4 at 1 for 4
-Play D#4 at 3 for 3
-Play B3 at 7 for 1
-Play E4 at 9 for 2
-Play C#4 at 12 for 2
-Play C#5 at 14 for 2 velocity 0.45
+Play G#4 at 0 for 4
+Play E4 at 4 for 4
+Play C#4 at 8 for 2 accent
+Play E4 at 14 for 1
+Play G#4 at 15 for 1
 
 Instrument 3 notes
 Key F# Dorian
 
 Instrument 4 notes
 Key F# Dorian
-Instrument order 1 2 3 4 5 6 7 8 9 10 11 12 13 15 14 16
+Instrument order 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16
 Pattern 1
-Play F#4 at 7 for 4 velocity 0.6
-Play E4 at 12 for 2 velocity 0.5
-Pattern 2
-Play F#4 at 0 for 5 velocity 0.6
-Play B4 at 7 for 3 velocity 0.5
-Play G#4 at 13 for 2 velocity 0.5
-Pattern 3
-Play F#3 at 0 for 3
-Play C#4 at 4 for 1
-Play A3 at 6 for 2
-Play E4 at 9 for 3
-Play C#4 at 12 for 1
-Play F#4 at 14 for 2
-Pattern 4
-Play A4 at 0 for 3
-Play G#4 at 3 for 1 velocity 0.55
-Play F#4 at 5 for 4
-Play B3 at 11 for 3
-Play E4 at 14 for 2
-Pattern 5
-Play B3 at 0 for 2
-Play F#4 at 3 for 1
-Play B4 at 5 for 3
-Play A4 at 9 for 1 velocity 0.55
-Play F#4 at 11 for 2
-Play D#4 at 14 for 1
-Pattern 6
-Play E4 at 0 for 4
-Play B3 at 5 for 2 velocity 0.55
+Play A3 at 1 for 2
+Play E4 at 1 for 2
+Play A3 at 7 for 2
 Play E4 at 7 for 2
-Play F#4 at 11 for 2
+Play G#4 at 11 for 1 velocity 0.51
+Play A4 at 14 for 2
+Pattern 2
+Play D#4 at 1 for 2
+Play A4 at 1 for 2
+Play D#4 at 7 for 2
+Play A4 at 7 for 2
+Play B3 at 10 for 1
+Play D#4 at 11 for 1
+Play F#4 at 12 for 2
+Pattern 3
+Play G#3 at 1 for 2
+Play D#4 at 1 for 2
+Play G#3 at 7 for 2
+Play D#4 at 7 for 2
+Play F#4 at 11 for 1 velocity 0.51
 Play G#4 at 14 for 2
+Pattern 4
+Play E4 at 1 for 2
+Play B4 at 1 for 2
+Play E4 at 7 for 2
+Play B4 at 7 for 2
+Play C#4 at 10 for 1
+Play E4 at 11 for 1
+Play G#4 at 12 for 1
+Play E4 at 13 for 1
+Play C#4 at 14 for 2
+Pattern 5
+Play A3 at 2 for 2
+Play E4 at 2 for 2
+Play C#4 at 6 for 1
+Play E4 at 8 for 2
+Play A3 at 11 for 1
+Play C#4 at 13 for 2
+Pattern 6
+Play D#4 at 2 for 2
+Play A4 at 2 for 2
+Play F#4 at 6 for 1
+Play D#4 at 8 for 2
+Play B3 at 11 for 1
+Play D#4 at 12 for 1
+Play F#4 at 13 for 2
 Pattern 7
-Play A3 at 0 for 5
-Play E4 at 5 for 2
-Play C#4 at 8 for 3
-Play G#4 at 11 for 2
-Play B3 at 14 for 2
+Play G#3 at 2 for 2
+Play D#4 at 2 for 2
+Play B3 at 6 for 1
+Play G#4 at 8 for 2
+Play F#4 at 11 for 1
+Play E4 at 13 for 2
 Pattern 8
-Play D#4 at 0 for 3
-Play F#4 at 3 for 4
-Play C#4 at 7 for 1
-Play B3 at 8 for 5
-Play F#4 at 13 for 2 velocity 0.6
-Pattern 9
-Play G#4 at 1 for 2
-Play B4 at 4 for 2
-Play G#4 at 7 for 1
-Play E4 at 10 for 3
-Play B3 at 14 for 1
-Pattern 10
-Play C#4 at 0 for 2
-Play C#5 at 2 for 1 velocity 0.5
+Play G#3 at 0 for 3
+Play B3 at 0 for 3
+Play B3 at 4 for 1
+Play E4 at 5 for 1
 Play G#4 at 6 for 2
-Play C#4 at 8 for 2
-Play C#5 at 10 for 1 velocity 0.5
-Play B4 at 14 for 2
-Pattern 11
-Play C#4 at 0 for 2
-Play G#3 at 2 for 1
-Play B3 at 5 for 1
-Play C#4 at 6 for 4
-Play E4 at 10 for 1
-Play C#4 at 12 for 1
-Play G#3 at 14 for 1
-Pattern 12
-Play F#3 at 0 for 2
-Play C#4 at 2 for 1
+Play B4 at 8 for 3
+Play G#4 at 12 for 2
+Pattern 9
+Play A3 at 0 for 4
+Play C#4 at 0 for 4
 Play F#4 at 4 for 2
-Play G#4 at 6 for 1
-Play A4 at 8 for 2
-Play A3 at 10 for 1
-Play E4 at 12 for 2
-Play C#4 at 14 for 1
+Play A4 at 6 for 2
+Play C#4 at 8 for 2
+Play A3 at 10 for 2
+Play F#4 at 12 for 2
+Play C#4 at 14 for 2
+Pattern 10
+Play F#3 at 0 for 4
+Play A3 at 0 for 4
+Play D#4 at 4 for 2
+Play F#4 at 6 for 2
+Play A3 at 8 for 2
+Play F#3 at 10 for 2
+Play D#4 at 12 for 2
+Play A3 at 14 for 2
+Pattern 11
+Play D#3 at 0 for 4
+Play F#3 at 0 for 4
+Play B3 at 4 for 2
+Play D#4 at 6 for 2
+Play F#3 at 8 for 2
+Play D#3 at 10 for 2
+Play B3 at 12 for 2
+Play F#3 at 14 for 2
+Pattern 12
+Play E3 at 0 for 4
+Play G#3 at 0 for 4
+Play C#4 at 4 for 2
+Play E4 at 6 for 2
+Play G#3 at 8 for 2
+Play E3 at 10 for 2
+Play C#4 at 12 for 2
+Play G#3 at 14 for 2
 Pattern 13
-Play B3 at 0 for 2
-Play B4 at 2 for 1
+Play A3 at 0 for 3
+Play C#4 at 0 for 3
+Play F#4 at 3 for 1
+Play A4 at 4 for 2
+Play F#4 at 6 for 1
+Play A3 at 8 for 3
+Play C#4 at 8 for 3
+Play F#4 at 11 for 1
+Play A4 at 12 for 2
+Play C#4 at 14 for 1
+Pattern 14
+Play F#3 at 0 for 3
+Play A3 at 0 for 3
+Play D#4 at 3 for 1
 Play F#4 at 4 for 2
 Play D#4 at 6 for 1
-Play F#4 at 8 for 2
-Play B4 at 10 for 1
-Play C#5 at 12 for 2
-Play B4 at 14 for 1
-Pattern 14
-Play D#4 at 0 for 4
-Play B3 at 5 for 1
-Play D#4 at 6 for 2
-Play C#4 at 8 for 3
-Play G#4 at 11 for 2
-Play C#4 at 14 for 2
+Play F#3 at 8 for 3
+Play A3 at 8 for 3
+Play D#4 at 11 for 1
+Play F#4 at 12 for 2
+Play A3 at 14 for 1
+# Reserved for the left and right ramp signals.
 Pattern 15
 Play F#4 at 0 for 1 accent
 Play C#5 at 2 for 1
@@ -437,8 +472,8 @@ Play F#5 at 10 for 1
 
 Drums "Breaker"
 Pad 1 plays kick on 1/16 with {"level":0.85}
-Pad 2 plays snare on 1/16 with {"level":0.52}
-Pad 3 plays hat on 1/16 with {"level":0.34}
+Pad 2 plays snare on 1/16 with {"level":0.57}
+Pad 3 plays hat on 1/16 with {"level":0.34,"human":12}
 Pad 4 plays openhat on 1/16 with {"level":0.25}
 Pad 5 plays tom on 1/16 with {"level":0.62}
 Pad 6 plays clap on 1/16 with {"level":0.36}
@@ -449,7 +484,9 @@ Hits 3 at 6 10 14
 Beat 2
 Hits 1 at 0 6 10
 Hits 2 at 4 12
-Hits 3 at 0 2 6 8 10 14
+Hit 3 at 0 velocity 0.5
+Hits 3 at 2 6 10 14
+Hit 3 at 8 velocity 0.5
 Beat 3
 Hits 1 at 0 3 6 8 14
 Hits 2 at 4 12
@@ -459,12 +496,17 @@ Beat 4
 Hits 1 at 0 6 10
 Hits 2 at 4 12
 Hits 3 at 0 2 6 8 10 14
-Hits 5 at 11 15
+Hit 5 at 11 pitch 42
+Hit 5 at 15 pitch 34
+# Stop on beat four to leave the lead pickup exposed.
 Beat 5
 Hits 1 at 0 6 10
-Hits 2 at 4 12 14 15
+Hit 2 at 4
+Hit 2 at 8 ratchets 2 roll build
 Hits 4 at 2
-Hits 5 at 8 11
+Hit 5 at 9 pitch 43
+Hit 5 at 10 pitch 39
+Hit 5 at 11 pitch 34
 Beat 6
 Hits 1 at 0 2 8 10
 Hits 2 at 4 12
@@ -493,9 +535,10 @@ Hits 3 at 0 2 4 6
 Hits 5 at 8 11 14
 Hits 6 at 4
 Beat 11
-Hits 1 at 0 10
+Hits 1 at 0 7 12
+Hit 2 at 8 flam 2
 Hits 3 at 2 6 10 14
-Hits 5 at 5 7 12
+Hit 5 at 15 velocity 0.63
 Beat 12
 Hits 1 at 0 3 10
 Hits 2 at 8
@@ -510,7 +553,9 @@ Beat 14
 Hits 1 at 0 3 8 11
 Hits 2 at 4 12
 Hits 3 at 0 2 4 6 8 10
-Hits 5 at 10 13 14
+Hit 5 at 10 pitch 43
+Hit 5 at 13 pitch 39
+Hit 5 at 14 pitch 34
 Hits 6 at 3 11
 Beat 15
 Hits 1 at 0 2 6 8 10 14
@@ -524,28 +569,26 @@ Hits 3 at 2 5 8 11
 Hits 4 at 0
 Hits 5 at 9 13
 
-# Motor idles on a sparse eight-bar figure. During single-ball play the
-# melody trades phrases with Beacon. Repairing any district changes the tune.
-State "idle" {"sequence":"Induction","tempo":88,"loop":[1,8],"inst":{"1":{"pattern":[1,2,1,9,16,2,1,2]},"2":{"pattern":[1,2,0,6,15,0,1,2]},"4":{"pattern":[0,0,1,0,0,2,0,0]}},"drums":{"pattern":[1,1,1,11]},"set":{"strips.DrumsVol":0.24,"2/arc.Index":0.028}}
-State "run" {"sequence":"Induction","tempo":116,"inst":{"1":{"pattern":[3,4,5,6,3,7,8,9,16,4,5,8,3,7,10,11]},"2":{"pattern":[3,4,5,6,3,7,8,9,0,1,0,8,15,7,0,11]},"4":{"pattern":[0,0,0,6,1,0,8,0,3,4,5,0,0,7,10,11]}},"drums":{"pattern":[2,3,2,4,2,3,2,5,12,12,11,4,2,13,6,7]},"set":{"strips.DrumsVol":0.50,"2/arc.Index":0.078}}
-State "online" {"sequence":"Induction","tempo":121,"inst":{"1":{"pattern":[7,5,6,4,7,8,10,9,5,6,3,12,13,15,10,11]},"2":{"pattern":[7,0,6,15,0,5,10,0,8,0,3,12,0,16,1,11]},"4":{"pattern":[0,5,0,4,7,0,0,9,0,6,3,0,13,14,10,0]}},"drums":{"pattern":[13,2,13,4,3,2,13,14,12,11,3,2,13,4,6,5]},"set":{"strips.DrumsVol":0.50,"2/arc.Index":0.09}}
-State "lock" {"sequence":"Induction","tempo":128,"inst":{"1":{"pattern":[10,11,10,15,3,5,9,11,10,10,15,11,14,13,10,15]},"2":{"pattern":[10,11,0,16,3,0,9,0,0,10,16,11,4,13,10,14]},"4":{"pattern":[0,0,10,0,0,5,0,11,10,11,0,0,4,0,11,14]}},"drums":{"pattern":[6,6,13,7,3,13,3,14,6,6,7,5,3,13,6,7]},"set":{"strips.DrumsVol":0.52,"2/arc.Index":0.125}}
+# All modes keep the same 16-bar clock. Bass variations share the
+# harmony of the lead. A zero leaves room for the other voice.
+State "idle" {"sequence":"Induction","tempo":88,"inst":{"1":{"pattern":[1,2,0,4,1,0,7,8,9,10,0,12,9,10,11,12]},"4":{"pattern":[0,2,3,0,5,0,7,0,0,10,11,0,13,0,11,12]},"2":{"pattern":[1,0,0,4,0,6,0,8,9,0,0,12,0,14,0,0]}},"drums":{"pattern":[1,1,1,1,1,1,1,1,1,0,1,0,1,0,1,1]},"set":{"strips.DrumsVol":0.24,"2/arc.Index":0.028,"2/wire.Level":0.085,"4/beam.Level":0.1}}
+State "run" {"sequence":"Induction","tempo":116,"inst":{"1":{"pattern":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]},"4":{"pattern":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,11,12]}},"drums":{"pattern":[2,3,2,4,2,3,2,5,11,12,11,12,11,12,13,5]},"set":{"strips.DrumsVol":0.5,"2/arc.Index":0.078}}
+State "online" {"sequence":"Induction","tempo":121,"inst":{"1":{"pattern":[5,2,3,4,1,6,7,8,9,10,15,12,13,14,11,16]},"4":{"pattern":[5,2,3,4,1,6,7,8,13,14,11,12,9,10,11,12]}},"drums":{"pattern":[13,2,13,4,3,2,13,14,11,12,11,12,13,2,13,5]},"set":{"strips.DrumsVol":0.5,"2/arc.Index":0.09}}
+State "lock" {"sequence":"Induction","tempo":128,"inst":{"1":{"pattern":[5,6,3,4,1,2,7,8,13,14,11,12,9,10,15,16]},"4":{"pattern":[5,6,3,4,1,2,7,8,13,14,0,12,9,10,11,12]}},"drums":{"pattern":[6,6,13,7,3,13,3,14,11,12,6,7,3,13,6,7]},"set":{"strips.DrumsVol":0.52,"2/arc.Index":0.125}}
+State "phase" {"sequence":"Induction","tempo":132,"key":{"root":"F#","scale":"Mixolydian"},"inst":{"1":{"pattern":[5,6,7,4,1,2,3,8,9,14,15,12,13,10,11,16]},"4":{"pattern":[0,2,0,4,0,6,0,8,0,10,0,12,0,14,11,12]},"2":{"pattern":[1,0,3,0,5,0,7,8,9,0,11,0,13,0,15,16]}},"drums":{"pattern":[13,13,13,14,13,3,13,7,13,13,14,4,13,3,13,14]},"set":{"strips.DrumsVol":0.51,"2/arc.Index":0.11}}
+State "surge" {"sequence":"Induction","tempo":146,"inst":{"1":{"pattern":[5,6,7,4,5,6,7,8,13,14,15,16,13,14,15,16]},"4":{"pattern":[5,6,7,4,5,6,7,8,13,14,11,12,13,14,11,12]}},"drums":{"pattern":[8,9,8,10,8,9,15,7,12,12,15,16,8,9,15,10]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.165}}
+State "chance" {"sequence":"Induction","tempo":139,"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[1,6,3,4,5,6,7,8,13,14,15,12,9,10,11,16]},"4":{"pattern":[0,0,3,4,0,6,7,8,0,10,0,12,0,14,11,12]},"2":{"pattern":[1,2,0,4,5,6,7,8,9,0,11,12,13,0,15,16]}},"drums":{"pattern":[15,15,6,7,15,15,15,16]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.13}}
 
-# Paired kicks and off-beat replies for In Phase. Surge opens up the
-# upper octave with a harder four-on-the-floor kick and claps.
-State "phase" {"sequence":"Induction","tempo":132,"key":{"root":"F#","scale":"Mixolydian"},"inst":{"1":{"pattern":[12,5,12,6,7,8,9,11,14,13,7,9,3,5,12,15]},"2":{"pattern":[3,0,4,0,7,0,9,0,12,0,7,6,0,5,12,14]},"4":{"pattern":[0,5,0,6,0,8,0,11,0,13,0,9,3,0,12,14]}},"drums":{"pattern":[13,13,13,14,13,3,13,7,13,13,14,4,13,3,13,14]},"set":{"strips.DrumsVol":0.51,"2/arc.Index":0.11}}
-State "surge" {"sequence":"Induction","tempo":146,"inst":{"1":{"pattern":[12,13,14,15,12,7,8,11,5,6,10,15,14,13,12,15]},"2":{"pattern":[12,13,12,14,12,7,0,11,5,0,10,16,12,13,3,14]},"4":{"pattern":[0,0,12,0,3,0,8,0,0,6,0,14,12,13,0,14]}},"drums":{"pattern":[8,9,8,10,8,9,15,7,12,12,15,16,8,9,15,10]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.165}}
-State "chance" {"sequence":"Induction","tempo":139,"loop":[1,8],"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[10,15,10,11,12,13,10,11]},"2":{"pattern":[0,16,0,11,0,13,10,11]},"4":{"pattern":[10,0,11,0,12,0,10,11]}},"drums":{"pattern":[15,15,6,7,15,15,15,16]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.13}}
+# Black Start pares the parts back, then restores them on each repair.
+State "ground" {"sequence":"Induction","tempo":94,"key":{"root":"F#","scale":"Phrygian"},"inst":{"1":{"pattern":[1,0,3,4,1,0,7,8,9,0,11,0,9,10,0,12]},"4":{"pattern":[0,2,0,4,0,0,7,0,0,10,11,0,0,14,0,12]},"2":{"pattern":[1,0,0,0,0,6,0,8,9,0,0,0,0,0,15,0]}},"drums":{"pattern":[11,1,11,12,11,1,12,4]},"set":{"strips.DrumsVol":0.45,"2/arc.Index":0.2}}
+State "spin" {"sequence":"Induction","tempo":127,"key":{"root":"F#","scale":"Phrygian"},"inst":{"1":{"pattern":[1,6,3,4,1,2,7,8,9,14,15,12,13,14,11,16]},"4":{"pattern":[0,2,0,0,5,0,0,8,0,10,0,0,0,0,11,12]},"2":{"pattern":[1,0,3,4,0,6,7,8,9,0,11,12,13,14,0,16]}},"drums":{"pattern":[6,6,7,14,6,15,6,7]},"set":{"strips.DrumsVol":0.53,"2/arc.Index":0.175}}
+State "strike" {"sequence":"Induction","tempo":154,"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[5,6,7,4,1,6,7,8,13,14,15,12,13,14,15,16]},"4":{"pattern":[5,2,3,4,5,6,7,8,13,14,11,12,9,10,11,12]}},"drums":{"pattern":[15,8,15,16,15,9,15,10]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.19}}
+State "victory" {"sequence":"Induction","tempo":135,"key":{"root":"F#","scale":"Major"},"inst":{"1":{"pattern":[5,6,7,4,1,2,3,8,13,14,11,12,9,10,15,16]},"4":{"pattern":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,11,12]}},"drums":{"pattern":[9,8,13,14,8,9,3,5,13,3,8,10,9,13,3,16]},"set":{"strips.DrumsVol":0.53,"2/arc.Index":0.084}}
+State "over" {"sequence":"Induction","tempo":70,"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[1,0,0,4,1,0,3,0,9,0,11,0,9,0,11,12]},"4":{"pattern":[0,2,0,0,0,6,0,0,0,10,0,0,0,14,0,0]},"2":{"pattern":[0,0,0,4,0,0,0,8,0,0,0,12,0,0,0,16]}},"drums":{"pattern":[1,0,1,0]},"set":{"strips.DrumsVol":0.16,"2/arc.Index":0.015,"2/wire.Level":0.06,"4/beam.Level":0.08}}
 
-# Black Start drops to half time. Each repair brings a part of the city
-# back. The flattened second finally resolves into the restored major theme.
-State "ground" {"sequence":"Induction","tempo":94,"loop":[1,8],"key":{"root":"F#","scale":"Phrygian"},"inst":{"1":{"pattern":[16,1,16,2,16,4,15,10]},"2":{"pattern":[15,0,1,0,0,15,16,0]},"4":{"pattern":[0,1,0,2,4,0,0,11]}},"drums":{"pattern":[11,1,11,12,11,1,12,4]},"set":{"strips.DrumsVol":0.45,"2/arc.Index":0.20}}
-State "spin" {"sequence":"Induction","tempo":127,"loop":[1,8],"key":{"root":"F#","scale":"Phrygian"},"inst":{"1":{"pattern":[10,11,14,15,10,11,13,15]},"2":{"pattern":[10,0,4,16,0,11,13,14]},"4":{"pattern":[0,11,12,0,10,0,13,14]}},"drums":{"pattern":[6,6,7,14,6,15,6,7]},"set":{"strips.DrumsVol":0.53,"2/arc.Index":0.175}}
-State "strike" {"sequence":"Induction","tempo":154,"loop":[1,8],"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[14,13,12,15,12,13,10,11]},"2":{"pattern":[12,13,3,14,12,5,10,11]},"4":{"pattern":[12,0,12,14,0,13,10,11]}},"drums":{"pattern":[15,8,15,16,15,9,15,10]},"set":{"strips.DrumsVol":0.55,"2/arc.Index":0.19}}
-State "victory" {"sequence":"Induction","tempo":135,"key":{"root":"F#","scale":"Major"},"inst":{"1":{"pattern":[12,13,10,3,5,6,12,4,3,8,15,11,5,6,10,12]},"2":{"pattern":[12,13,11,3,5,9,12,0,3,8,14,0,13,6,11,12]},"4":{"pattern":[3,0,10,4,0,6,0,4,0,5,0,11,13,0,10,12]}},"drums":{"pattern":[9,8,13,14,8,9,3,5,13,3,8,10,9,13,3,16]},"set":{"strips.DrumsVol":0.53,"2/arc.Index":0.084}}
-State "over" {"sequence":"Induction","tempo":70,"loop":[1,8],"key":{"root":"F#","scale":"Minor"},"inst":{"1":{"pattern":[16,2,1,9,16,2,1,16]},"2":{"pattern":[15,2,0,6,0,2,1,0]},"4":{"pattern":[0,0,1,0,1,0,0,1]}},"drums":{"pattern":[1,0,1,0]},"set":{"strips.DrumsVol":0.16,"2/arc.Index":0.015}}
-
-Layer "magnet" {"fade":0.14,"inst":{"2":{"pattern":[10,11]}},"set":{"2/arc.Index":0.31,"2/flash.Sustain":0.75}}
+Layer "chorus" {"quantize":"bar","key":{"root":"A","scale":"Major"}}
+Layer "reprise" {"quantize":"bar","transpose":2}
+Layer "magnet" {"fade":0.12,"set":{"2/arc.Index":0.22,"2/flash.Sustain":0.72,"strips.Inst2Pan":0.5}}
 Layer "pairLeft" {"fade":0.06,"inst":{"4":{"pattern":[15,16]}},"set":{"strips.Inst4Pan":0.12,"4/beam.Level":0.26}}
 Layer "pairRight" {"fade":0.06,"inst":{"4":{"pattern":[15,16]}},"set":{"strips.Inst4Pan":0.88,"4/beam.Level":0.26}}
 Layer "hurry" {"fade":0.09,"drums":{"pattern":[15,15,15,16]},"set":{"strips.DrumsVol":0.57}}

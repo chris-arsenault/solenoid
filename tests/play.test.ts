@@ -49,7 +49,7 @@ it('selects Upper seconds ahead of the shot, then completes Relay', () => {
   const { game, wait, press, ramps } = transferToRightRamp(true)
   wait(650)
   expect(game.physics.upperRoute).toBe(true)
-  wait(660)
+  wait(648)
   press('right', 80)
   wait(900)
   expect(ramps).toEqual([0, 1])
@@ -73,7 +73,7 @@ it('links a soft plunge, upper delivery, four transfers and an aimed bank on one
   expect(game.peakTime).toBeGreaterThan(0)
 
   press('right', 2600)
-  wait(632)
+  wait(646)
   press('right', 80)
   wait(208)
   expect(game.physics.magnet).toBe(true)

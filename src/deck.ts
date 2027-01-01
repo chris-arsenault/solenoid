@@ -4,10 +4,7 @@ import { R, inserts } from './table'
 // A shallow sag in the plywood and slightly proud or sunken lamp inserts.
 // The ball sees the same slope at the same spot on each pass. Both the
 // displacement and its gradient vanish at the edge of each patch.
-const patches = [
-  { x: 294, y: 743, height: -0.32, rx: 265, ry: 291 },
-  ...inserts.map((lamp) => ({ ...lamp, rx: 40, ry: 25 })),
-]
+const patches = [{ x: 294, y: 743, height: -0.32, rx: 265, ry: 291 }, ...inserts]
 
 export function deckContact(b: Sphere, dt: number) {
   let h = 0,

@@ -48,9 +48,11 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 
 **Relay.** Feed the high right flipper from the left orbit or the right ramp. Flip right as the ball reaches the high bat to shoot across to Dispatch. Dispatch kicks the ball toward the lower right flipper.
 
+**Right ramp shot.** Hold the right flipper up to catch a slow return and let the ball settle. Release and tap again as the ball reaches the amber stripe just short of halfway along the bat. From a left cradle use the stripe near the tip. On a moving left return, flip earlier as the ball enters the outer third of the bat.
+
 **Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. To override that route, hold both flippers for half a second before shooting. Release either flipper and take as long as you like to aim. The selection survives misses and rollbacks until the next right ramp crest. Hold both again to change it. The blade locks until the ball clears it. In Phase keeps the gate on LOWER. When the Core holds a ball, press both flippers to fire.
 
-**Grid.** Watch the Core sweep. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
+**Grid.** Watch the Core sweep. It resumes where the previous shot left it. It fires automatically on the third reversal if you wait. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
 
 ### Two different multiballs
 
@@ -90,5 +92,5 @@ The browser check serves the production build under `/solenoid/` and checks actu
 - [Deck contact](src/deck.ts) includes rolling resistance, a shallow bow in the wood and local slopes at four lamp inserts. A ramp magnet pulls on the moving ball as its coil energizes. The ball can escape, get knocked loose or settle and roll away when current decays.
 - These are tuned models. The Core still centers and seats a slow ball, the blade switches between two positions, and the kickback and ejectors set outgoing velocities.
 - [Rules](src/game.ts) receive ball-specific switches. Three balls share the trough, shooter, field, locks and temporary holds. The [playfield](src/render.ts) and [backbox](src/display.ts) show live hardware and scoring state.
-- The [original score](src/audio/induction.vf) runs through the [Voltaflora Rig](src/audio.ts) in the browser. Cabinet impulses and the Rig share the same output.
+- The [original score](src/audio/induction.vf) runs through the [Voltaflora Rig](src/audio.ts) in the browser. Eight bars of syncopated lead in F♯ Dorian give way to longer notes over a half-time beat in A major. Both phrases return a whole step higher. The Core sweeps the lead across the stereo field. Charge and speed open the bass filter while easing back its level. Cabinet impulses and the Rig share the same output.
 - See the [production comparison](docs/production.md), [scaled layout study](docs/layout-study.md), [progression study](docs/progression-study.md), [playtesting results](docs/playtesting.md) and [original cabinet illustrations](ART.md). The studies record the design before physical calibration.

@@ -39,7 +39,9 @@ export interface Ball extends Sphere, RampState {
 }
 const rad = Math.PI / 180
 const pan = (x: number) => clamp((x - 288) / 288, -1, 1)
-const coreDuration = 4.5
+const coreLeft = -49 * rad
+const coreRight = 41 * rad
+const coreSpeed = 60 * rad
 const dispatchDepth = 19
 // Clear plastic guards isolate the spaces behind the deck mechanisms.
 // Cut the guard down at actual overhead crossings, leaving a 3 mm bed
@@ -167,8 +169,16 @@ export class Physics {
   upperRoute = false
   topSpill = false
   topStop = false
-  coreAngle = -49 * rad
-  coreTime = 0
+  coreAngle = coreLeft
+  private coreStop = coreRight
+  private stopsLeft = 0
+
+  get coreTime() {
+    if (!this.stopsLeft) return 0
+    const travel =
+      Math.abs(this.coreStop - this.coreAngle) + (this.stopsLeft - 1) * (coreRight - coreLeft)
+    return travel / coreSpeed
+  }
   spinnerAngle = 0
   private spin = 0
   private spinnerBall = -1
@@ -192,7 +202,7 @@ export class Physics {
     if (!value) return
     this.cancelServes()
     this.releaseHolds()
-    this.coreTime = 0
+    this.stopsLeft = 0
     for (const b of this.balls) {
       if (b.held === 'core') b.held = null
       if (b.held === 'dispatch') this.ejectDispatch(b)
@@ -292,7 +302,7 @@ export class Physics {
     if (b && !this.disabled) this.fireCore(b, true)
   }
   private fireCore(b: Ball, manual: boolean) {
-    this.coreTime = 0
+    this.stopsLeft = 0
     b.held = null
     this.coreReset = 0.4
     b.vx = 2150 * Math.sin(this.coreAngle)
@@ -307,10 +317,14 @@ export class Physics {
   }
   private heldBall(b: Ball, dt: number) {
     if (b.held === 'core') {
-      this.coreTime = Math.max(0, this.coreTime - dt)
-      const phase = (coreDuration - this.coreTime) / 1.5
-      this.coreAngle = (-49 + 90 * (1 - Math.abs(1 - (phase % 2)))) * rad
-      if (!this.coreTime) this.fireCore(b, false)
+      // Reverse at each limit switch. Firing parks the barrel in place,
+      // so both the angle and direction carry into the next capture.
+      const remaining = this.coreStop - this.coreAngle
+      if (Math.abs(remaining) <= coreSpeed * dt + 1e-12) {
+        this.coreAngle = this.coreStop
+        this.coreStop = this.coreStop === coreRight ? coreLeft : coreRight
+        if (--this.stopsLeft === 0) this.fireCore(b, false)
+      } else this.coreAngle += Math.sign(remaining) * coreSpeed * dt
     } else if (b.release > 0 && (b.release = Math.max(0, b.release - dt)) === 0) {
       if (b.held === 'dispatch') this.ejectDispatch(b)
       else if (b.held === 'rack') {
@@ -456,8 +470,8 @@ export class Physics {
     } else if (this.coreReset <= 0 && Math.hypot(b.x - core.x, b.y - core.y) < core.r && !this.magnet) {
       if (this.capture(b, core, 26, dt)) {
         b.held = 'core'
-        this.coreAngle = -49 * rad
-        this.coreTime = coreDuration
+        // Finish the current pass, then allow a full round trip to aim.
+        this.stopsLeft = 3
         this.hit('core', 0, 1, 0, b.id)
       }
     }

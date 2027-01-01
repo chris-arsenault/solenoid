@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { Physics } from '../src/physics'
-import { R, core, inlanes, shooter, width } from '../src/table'
+import { R, core, inlanes, inserts, shooter, width } from '../src/table'
 
 function machine() {
   const hits: string[] = []
@@ -177,6 +177,46 @@ it('aims a captured ball at all eight standups and automatically fires toward a 
   auto.tick(4800)
   expect(auto.hits).toContain('fire0')
   expect(auto.hits).toContain('bank4')
+})
+
+it('parks the Core at release and reverses at the limit switch on successive timeouts', () => {
+  const { p, tick, hits, add } = machine()
+  for (const side of [1, 0, 1]) {
+    const b = add(core.x, core.y)
+    tick(1)
+    expect(p.coreTime).toBeCloseTo(4.5)
+    tick(4499)
+    expect(p.magnet).toBe(true)
+    tick(1)
+    expect(p.magnet).toBe(false)
+    expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(p.coreAngle)
+    expect(Math.sign(b.vx)).toBe(side ? 1 : -1)
+    tick(400)
+    const bank = hits.find((h) => h.startsWith('bank'))
+    expect(bank).toBe(side ? 'bank4' : 'bank0')
+    hits.length = 0
+    p.balls.length = 0
+  }
+})
+
+it('resumes a manual mid-sweep release with the same heading and time for both banks', () => {
+  const { p, tick, add } = machine()
+  const b = add(core.x, core.y)
+  tick(2001)
+  const aim = p.coreAngle
+  p.fire()
+  expect(Math.atan2(b.vx, b.vy)).toBeCloseTo(aim)
+  tick(401)
+  p.balls.length = 0
+  add(core.x, core.y)
+  tick(1)
+  expect(p.coreAngle).toBe(aim)
+  expect(p.coreTime).toBeCloseTo(4)
+  tick(100)
+  expect(p.coreAngle).toBeLessThan(aim)
+  tick(3900)
+  expect(p.magnet).toBe(false)
+  expect(p.coreTime).toBe(0)
 })
 
 it('keeps an unqualified lock closed even through a gap in the drops', () => {
@@ -426,10 +466,10 @@ it('rolls over the local contour of the lamp inserts without random kicks', () =
   }
   // Relay sits just below the wood, Grid slightly above it. Two balls
   // on their left edges see different transverse slopes under gravity.
-  const relay = drop(229)
-  const grid = drop(310)
+  const relay = drop(inserts[1].x - 14)
+  const grid = drop(inserts[2].x - 14)
   expect(relay[0]).toBeLessThan(grid[0])
   expect(relay[1]).toBeGreaterThan(0)
   expect(grid[1]).toBeLessThan(0)
-  expect(drop(229)).toEqual(relay)
+  expect(drop(inserts[1].x - 14)).toEqual(relay)
 })

@@ -146,7 +146,7 @@ function chime(cue: Cue, index: number): Bell | undefined {
 
 // Parsing a project on the first key press can stall the plunger. Prepare
 // the shared graph while artwork loads, leaving transport and output silent.
-function createCabinet() {
+function createCabinet(onBar: (bar: number) => void) {
   const ctx = new AudioContext({ latencyHint: 'interactive' })
   const output = ctx.createGain()
   output.gain.value = 0
@@ -162,6 +162,7 @@ function createCabinet() {
         document: score,
         context: ctx,
         destination: output,
+        onBar,
         onStatusChange: (_, error) => {
           if (error) console.error('Voltaflora', error)
         },
@@ -184,6 +185,9 @@ export class Sound {
   private section: ReturnType<typeof musicState> = 'idle'
   private victoryUntil = 0
   private energy = -1
+  private pan = -1
+  private chorus = false
+  private reprise = false
   private lifting = 0
   private bell?: Bell
   private velocity = 0
@@ -193,7 +197,7 @@ export class Sound {
   prepare() {
     if (!window.AudioContext || this.prepared || this.ctx) return
     try {
-      this.prepared = createCabinet()
+      this.prepared = createCabinet(this.onBar)
       void this.prepared.ctx.suspend()
     } catch {
       // Some browsers only allow context creation during a user gesture.
@@ -207,7 +211,7 @@ export class Sound {
       if (!this.paused && this.ctx.state !== 'running') await this.ctx.resume()
       return
     }
-    const { ctx, output, rig } = this.prepared ?? createCabinet()
+    const { ctx, output, rig } = this.prepared ?? createCabinet(this.onBar)
     this.prepared = undefined
     this.ctx = ctx
     this.output = output
@@ -222,6 +226,22 @@ export class Sound {
     await rig.play({ fade: 0.12 })
     rig.state(this.section)
     this.rig = rig
+  }
+
+  // The worklet reports the bar that just started. Queue each key change
+  // one bar ahead so the first note of the new phrase lands in the new key.
+  private onBar = (bar: number) => {
+    if (bar !== 8 && bar !== 16) return
+    this.chorus = bar === 8
+    if (bar === 16) this.reprise = !this.reprise
+    this.arrange()
+  }
+
+  private arrange() {
+    // Black Start, Last Chance and game over keep their darker harmonies.
+    const dark = ['ground', 'spin', 'strike', 'chance', 'over'].includes(this.section)
+    this.rig?.layer('chorus', this.chorus && !dark)
+    this.rig?.layer('reprise', this.reprise && !dark)
   }
 
   private setLevel() {
@@ -252,13 +272,24 @@ export class Sound {
     const rig = this.rig
     if (section !== this.section) {
       this.section = section
-      rig?.state(section, { keepLayers: true, fade: 0.12 })
+      rig?.state(section, { keepLayers: true, fade: 0.12, quantize: 'bar' })
+      this.arrange()
       this.energy = -1
+      this.pan = -1
     }
     if (!rig) return
     const p = game.physics
     const playing = section !== 'idle' && section !== 'over'
-    rig.layer('magnet', playing && p.magnet)
+    const magnet = playing && p.magnet
+    rig.layer('magnet', magnet)
+    // The lead follows the core's sweep without interrupting its melody.
+    if (magnet) {
+      const pan = 0.5 + 0.42 * Math.sin(p.coreAngle)
+      if (Math.abs(pan - this.pan) > 0.025) {
+        this.pan = pan
+        rig.set({ 'strips.Inst2Pan': pan }, { fade: 0.08 })
+      }
+    } else this.pan = -1
     // The pulse points across the table at the open shot.
     const held = section === 'phase' ? p.holdSide : -1
     rig.layer('pairLeft', held === 1)

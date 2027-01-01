@@ -82,6 +82,31 @@ it('feeds an alternating four-ramp sequence with no intervening bank shots', () 
   expect(p.balls).toEqual([b])
 })
 
+it('accepts a range of right ramp shots from the left return or a right cradle', () => {
+  // Begin with real inlane returns. The ball has to climb, cross the
+  // summit switch and reach the selected exit without a target ricochet.
+  for (const [side, early, late, step, duration] of [
+    [0, 360, 376, 1, 78],
+    [1, 582, 678, 6, 78],
+    // Longer strokes also bring the upper flipper into the return path.
+    [1, 636, 653, 1, 155],
+  ]) {
+    for (let delay = early; delay <= late; delay += step) {
+      const { p, events, until, tick } = table(side)
+      until(() => events.includes('inlane' + side))
+      if (side) tick(3500, false, true)
+      events.length = 0
+      p.divertEast = !!side
+      tick(delay)
+      tick(duration, !side, !!side)
+      until(() => events.includes(side ? 'divert1' : 'inlane1'))
+      expect(events).toContain('bat' + side)
+      expect(events.filter((e) => e.startsWith('ramp'))).toEqual(['ramp1'])
+      expect(events.some((e) => /^(bank|sling|orbit|zinger|passage|core|dispatch)/.test(e))).toBe(false)
+    }
+  }
+})
+
 it('latches the selected fork through an occupied crossing and feeds the upper flipper', () => {
   const { p, b, tick, events, until } = table(1)
   p.divertEast = true

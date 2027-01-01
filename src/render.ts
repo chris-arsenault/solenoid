@@ -706,34 +706,20 @@ function trackArt() {
     }
     // Bolted steel entry, ceramic standoffs and copper brake windings.
     const lip = ramp.lift[0]
-    for (const i of [-1, 1]) {
-      at(lip.x, lip.y, 0, () => {
-        c.scale(i, 1)
-        polygon(
-          [
-            [24, -58],
-            [37, -46],
-            [41, -5],
-            [34, 4],
-            [28, -19],
-          ],
-          metal(30, -17, 25),
-          3,
-          ink,
-        )
-        polygon(
-          [
-            [28, -43],
-            [35, -37],
-            [37, -17],
-            [31, -20],
-          ],
-          accent,
-          1,
-          ink,
-        )
-        screw(32, -46, 4)
-      })
+    for (const f of [-0.5, 0.5]) {
+      const foot = wire(lip, f)
+      const shoulder = wire(liftTrack[4], f, 5)
+      const d = Math.sign(f)
+      const bracket: Point[] = [
+        [shoulder[0] - d * 6, shoulder[1] - 7],
+        [shoulder[0] + d * 6, shoulder[1] - 1],
+        [foot[0] + d * 6, foot[1] - 5],
+        [foot[0] - d, foot[1] + 4],
+        [foot[0] - d * 6, foot[1] - 17],
+      ]
+      polygon(bracket, metal(shoulder[0], shoulder[1] + 20, 25), 3, ink)
+      segment(...shoulder, foot[0], foot[1] - 18, 5, accent)
+      screw(...shoulder, 4)
     }
     line([wire(lip, -0.5), wire(lip, 0.5)], 6, ink)
     line([wire(lip, -0.5, 2), wire(lip, 0.5, 2)], 3, '#f4e9ba')
@@ -1096,7 +1082,7 @@ function turret(game: Game, time: number, ring: HTMLImageElement) {
   const p = game.physics
   const captured = p.magnet
   const active = captured || elapsed('fire') < 155
-  const angle = active ? p.coreAngle : 0
+  const angle = p.coreAngle
   at(280, 388, angle, () => segment(0, 0, 0, -17, 3, ink))
   screw(280, 388, 4)
 
@@ -1116,7 +1102,10 @@ function turret(game: Game, time: number, ring: HTMLImageElement) {
         const a = time * 0.006 + (j * tau) / 4
         circle(19 * Math.cos(a), 19 * Math.sin(a), 3, paper)
       }
-    } else bolt(0, 0, 1, gold)
+    } else {
+      bolt(0, 0, 1, gold)
+      at(0, 0, -angle, () => chevron(0, 29, Math.PI, 6, paper))
+    }
     at(0, 0, -angle, () => {
       if (!active) return
       segment(0, 23, 0, 55, 18, ink)
@@ -1150,7 +1139,7 @@ function instructions(game: Game, pulse: boolean) {
   steps.forEach((step, i) => {
     const current = i === done && ready
     const lit = current || i < done
-    const y = 728 + i * 29
+    const y = 722 + i * 29
     const color = current ? gold : i < done ? green : '#bdc9d2'
     lamp(middle - 66, y, 12, color, lit)
     print(middle - 66, y - 1, String(i + 1), 21, lit ? ink : paper)
@@ -1163,19 +1152,19 @@ function progress(game: Game, time: number, pulse: boolean) {
   const repair = nextSeal(game)
   const final = game.mode === 'black'
   for (let i = 0; i < 4; i++) {
-    const { x, y } = inserts[i]
+    const { x, y, rx, ry } = inserts[i]
     const color = [blue, gold, green, red][i]
     const on = game.seals[i]
-    at(x, y, -(i - 1.5) * 0.21, () => {
+    at(x, y, -(i - 1.5) * 0.18, () => {
       // Die-cut inserts with metal edging and raised candy-colored facets.
       const shape: Point[] = [
-        [-39, -8],
-        [-26, -22],
-        [26, -22],
-        [39, -8],
-        [33, 15],
-        [0, 23],
-        [-33, 15],
+        [-rx, -11],
+        [-rx + 9, -ry],
+        [rx - 9, -ry],
+        [rx, -11],
+        [rx - 2, 14],
+        [0, ry],
+        [2 - rx, 14],
       ]
       polygon(shape, ink, 8, ink)
       polygon(
@@ -1187,7 +1176,7 @@ function progress(game: Game, time: number, pulse: boolean) {
       const call = repair === repairs[i] && pulse
       polygon(shape, on ? '#ffffff30' : color + '24', call ? 4 : 1.5, call ? paper : color)
       if (on) glow(0, 0, 56, color, 0.45)
-      print(0, -1, repairs[i], 22, on ? ink : paper, on ? 0 : 3)
+      print(0, -1, repairs[i], 19, on ? ink : paper, on ? 0 : 3)
       line(
         [
           [-14, 12],
@@ -1313,6 +1302,13 @@ function flippers(game: Game) {
         ],
         red,
       )
+      // The amber band marks a right-ramp reflip from a settled cradle.
+      if (f.y > 900) {
+        const mark = f.side === 1 ? 67 : 34
+        const h = f.side === 1 ? 5 : 6
+        segment(mark, -h, mark, h, 7, ink)
+        segment(mark, -h, mark, h, 3.5, gold)
+      }
     })
   }
 }

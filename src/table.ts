@@ -20,9 +20,12 @@ export const pops = [
 ]
 export const lanes = [232, 288, 344].map((x) => ({ x, y: 110 }))
 export const inlanes = [109, 467].map((x) => ({ x, y: 876 }))
+// Keep the full rim of each insert clear of the raised sling plastics.
 export const inserts = [0.14, -0.1, 0.08, -0.13].map((height, i) => ({
-  x: 288 + 81 * (i - 1.5),
-  y: 846 - 14 * (i - 1.5) ** 2,
+  x: 288 + 62 * (i - 1.5),
+  y: 845 - 12 * (i - 1.5) ** 2,
+  rx: 28,
+  ry: 22,
   height,
 }))
 export const outlanes = [65, 511].map((x) => ({ x, y: 876 }))
@@ -81,10 +84,14 @@ guide([564, 1085], [564, 221], [564, 313], [512, 470], [497, 525], [500, 568])
 rail('gate', 2, 0, [561, 145], [564, 221])
 rail('gate', 2, 1, [204, 70], [372, 70])
 rail('gate', 2, 2, [204, 70], [179, 15])
+// The two thin steel dividers form a flared right ramp mouth. Sharing
+// these ends with the lift leaves both the jet feed and orbit open.
+export const rightMouth = { left: 380, right: 466 }
 // A weak orbit or plunge can run out of speed before reaching the
 // retractable bridge. Slope both fixed ledges into their outside lanes.
 guide([115, 465], [67, 300], ...bend([67, 181], [67, 70], [185, 70]), [204, 73], [204, 139])
-guide([461, 465], [509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 73], [372, 139])
+rail('guide', 2, 0, [rightMouth.right, 465], [509, 300])
+guide([509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 73], [372, 139])
 for (const x of [260, 316]) guide([x, 70], [x, 139])
 
 // Rubber nest with a single lower exit. Leave a full ball path at the
@@ -95,11 +102,8 @@ rubber(
   ...bend([242, 330], [282, 351], [302, 361], 8),
   [331, 465],
 )
-rubber(
-  ...bend([372, 139], [408, 164], [408, 217], 10),
-  ...bend([408, 285], [406, 315], [387, 349], 7),
-  [391, 465],
-)
+rubber(...bend([372, 139], [408, 164], [408, 217], 10), ...bend([408, 285], [406, 315], [387, 349], 7))
+rail('guide', 2, 0, [387, 349], [rightMouth.left, 465])
 
 // The two physical cups line up behind one bank of three retractable faces.
 // A backing shutter closes the partial gaps between drops.

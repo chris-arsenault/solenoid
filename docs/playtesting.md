@@ -2,7 +2,17 @@
 
 These results come from scripted input, including two runs in the browser from a fresh game. The tests exercise timing, reachability and reliability. Human learning time, reaction to the sound mix and play on physical phones remain open.
 
-## Shot flow, instructions and perspective
+## Right ramp, Core and score
+
+The right ramp entrance flares from 48 mm to 86 mm at the lip. In a sweep of 2,665 left inlane feeds and flip timings, the previous 70 mm entrance accepted 65 shots and the new one accepted 101. The adjacent Jets and orbit shots remained open. A short tap from a settled right cradle worked 582–678 ms after release. Holding the button also moves the upper flipper and narrows the window. The amber bands account for the height difference between the ball center and the flipper cap. Across 15 return speeds per side, all 270 simulated shots from a settled cradle made the ramp with 0, 8 or 17 ms of delay after visual alignment and presses of 78, 120 or 400 ms.
+
+In 160 matched games with the reactive controller described below, right ramps rose from 1.55 to 2.39 per minute and Hydro completions from 60 games to 84. Surge starts fell from 25 games to 18. All 160 games finished on both tables. These comparisons include the effects of moving the insert contours and changing the Core.
+
+The [Core tests](../tests/physics.test.ts) cover three successive timeouts and a manual shot partway through a sweep. Automatic shots now alternate banks if left alone. After a manual shot the motor resumes from that angle, with 3 to 4.5 seconds until automatic release. In Chromium the desktop replay matched all 56 score checks and restored the city with three Supers and 15,466,250 points. The portrait replay matched 47 checks, made four In Phase pairs and reached 3,724,320. Both sent flipper keys on a controlled clock.
+
+The score draws on [Koji Kondo’s discussion of contrasting motifs and responses to game events](https://lcweb2.loc.gov/static/programs/national-recording-preservation-board/documents/koji-kondo-interview.pdf#page=3). A real-time capture of the Chromium output with staged game states checked the eight-bar sections. The first downbeats moved through F♯ Dorian, A major, G♯ Dorian and B major. Claiming a seal and locking a ball changed the accompaniment without restarting the tune. The [audio tests](../tests/audio.test.ts) check the key of every instrument, including the switch bells.
+
+## Previous shot flow, instructions and perspective
 
 The numbered lamps in the middle show the long goal. Read across the four badges to see which repairs are still open. A pulsing arrow and the first display line call a useful shot. The second line reports progress or a limited-time opportunity. This division draws on the [seven modes around the Enterprise on Williams’ 1993 playfield](https://pinballrebel.com/game/pins/sttng2/star_trek_the_next_generation_pinball_2.htm) and [Sega’s 1997 beginner instructions, page 1](https://www.pinballrebel.com/pinball/cards/Sega/Sega_Starship_Troopers_755-5159-XX.pdf#page=1), which point players toward flashing shots and the dot display. The three steps are Solenoid’s own wording.
 

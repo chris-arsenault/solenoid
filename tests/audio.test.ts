@@ -37,7 +37,8 @@ describe('Induction', () => {
     ball.held = 'core'
     game.mode = 'surge'
     check('surge', 146)
-    expect(rig.snapshot().slots.inst[2]?.pattern).toEqual([10, 11])
+    const lead = rig.snapshot().slots.inst[2]?.pattern
+    expect(lead).toHaveLength(16)
     expect(rig.snapshot().activeLayers).toEqual(['magnet'])
     game.mode = 'single'
     game.lastChance = 10
@@ -55,11 +56,50 @@ describe('Induction', () => {
     ball.held = null
     game.mode = 'victory'
     check('victory', 135, 'Major')
-    expect(rig.snapshot().slots.inst[2]?.pattern).not.toEqual([10, 11])
+    expect(rig.snapshot().slots.inst[2]?.pattern).toEqual(lead)
     expect(rig.snapshot().activeLayers).toEqual([])
     game.gameOver = true
     check('over', 70, 'Minor')
     expect(bass.size).toBe(rig.list().states.length)
+    rig.dispose()
+  })
+
+  it('queues the bridge and raised reprise across ordinary shots, then returns home', () => {
+    const { rig, sound, game } = cabinet()
+    const bar = sound['onBar']
+    const check = (root: number, scale: string, transpose: number) => {
+      const { slots, loop } = rig.snapshot()
+      expect(loop).toEqual([1, 16])
+      for (const part of Object.values(slots.inst)) {
+        expect(part).toMatchObject({ key: { root, scale }, transpose })
+      }
+    }
+    game.launch(1)
+    sound.update(game)
+    bar(7)
+    check(6, 'Dorian', 0)
+    bar(8)
+    game.seals[0] = true
+    sound.update(game)
+    check(9, 'Major', 0)
+    game.physics.balls[0].held = 'rack'
+    sound.update(game)
+    bar(15)
+    check(9, 'Major', 0)
+    bar(16)
+    game.physics.balls[0].held = null
+    sound.update(game)
+    check(6, 'Dorian', 2)
+    bar(8)
+    check(9, 'Major', 2)
+    game.mode = 'black'
+    sound.update(game)
+    check(6, 'Phrygian', 0)
+    game.mode = 'single'
+    sound.update(game)
+    check(9, 'Major', 2)
+    bar(16)
+    check(6, 'Dorian', 0)
     rig.dispose()
   })
 

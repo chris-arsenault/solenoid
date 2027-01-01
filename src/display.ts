@@ -68,8 +68,8 @@ export function readout(g: Game) {
   if (g.tilted) return 'BONUS FORFEITED'
   if (g.switchingRoute) return 'HOLD BOTH 0.5S TO SWITCH'
   if (g.left && g.right && g.canSelectRoute) return 'RIGHT RAMP ' + (p.upperRoute ? 'UPPER' : 'LOWER')
-  if (g.message) return g.message
   if (p.magnet) return g.calledBank < 0 ? 'FIRE WHEN GREEN' : 'BOTH FLIPS TO FIRE'
+  if (g.message) return g.message
   if (p.ready) return 'FLIP TO MOVE STAR'
   if (g.pairTime) return 'OTHER RAMP  ' + (g.pairs === 0 ? '300K' : g.pairs === 1 ? '500K' : '400K')
   if (g.lastChance) return 'JACKPOT  ' + g.pot / 1000 + 'K'

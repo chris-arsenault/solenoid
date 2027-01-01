@@ -32,9 +32,7 @@ class Table {
   get magnet() {
     return this.cup >= 0
   }
-  get rampSwitchBlocked() {
-    return this.ready
-  }
+  choosingRamp = false
   get free() {
     return this.balls.filter((id) => !this.rack.has(id))
   }
@@ -127,9 +125,15 @@ function drain(...ids: number[]) {
   for (const id of ids.length ? ids : p.free) p.send('drain', 0, id)
   tick()
 }
+function fire() {
+  g.flip('left', true)
+  g.flip('right', true)
+  g.flip('left', false)
+  g.flip('right', false)
+}
 function grid(i: number, id = p.free[0]) {
   p.send('core', 0, id)
-  g.fire()
+  fire()
   p.send('bank', i, id)
 }
 function cross(index = -1, id = p.free[0]) {
@@ -171,7 +175,7 @@ function surge() {
   lock()
   lock()
   p.send('core')
-  g.fire()
+  fire()
   release()
   expect(g.mode).toBe('surge')
 }
@@ -228,21 +232,28 @@ it('sets up jets and the upper feed by plunge strength and never renews skill on
   expect(g.relay).toBe(2)
 })
 
-it('lets the player preselect either ramp exit while preserving automatic awards and Core priority', () => {
+it('reads the flippers during a climb and fires only on a fresh two-button press', () => {
   plunge()
   p.send('lane', 0)
-  g.switchRamp()
+  g.flip('right', true)
+  expect(p.divertEast).toBe(false)
+  p.choosingRamp = true
+  tick()
   expect(p.divertEast).toBe(true)
-  g.switchRamp()
+  g.flip('right', false)
   expect(p.divertEast).toBe(false)
   p.send('orbit', 1)
   expect(p.divertEast).toBe(true)
+  g.flip('left', true)
+  expect(p.divertEast).toBe(false)
+  p.choosingRamp = false
+  g.flip('right', true)
   p.send('core')
-  expect(g.canSwitchRamp).toBe(false)
-  g.switchRamp()
-  expect(p.divertEast).toBe(true)
-  g.fire()
-  expect(g.canSwitchRamp).toBe(true)
+  g.flip('right', true)
+  expect(p.magnet).toBe(true)
+  g.flip('right', false)
+  g.flip('right', true)
+  expect(p.magnet).toBe(false)
   p.send('ramp', 1)
   expect(p.divertEast).toBe(true)
   p.send('divert', 1)
@@ -321,11 +332,11 @@ it('credits Grid on distinct contacts or a real fired hit, rejecting timeout, in
   p.send('fire', 0)
   p.send('bank', 0)
   p.send('core')
-  g.fire()
+  fire()
   tick(1.1)
   p.send('bank', 0)
   p.send('core')
-  g.fire()
+  fire()
   p.send('bat', 0)
   p.send('bank', 0)
   expect(g.transformers).toEqual([false, false])
@@ -346,8 +357,9 @@ it('keeps one parked ball during In Phase and counts only a different ball at th
   p.send('orbit', 1)
   startPhase()
   expect(p.locked).toBe(1)
-  expect(g.canSwitchRamp).toBe(false)
-  g.switchRamp()
+  p.choosingRamp = true
+  g.flip('right', true)
+  expect(g.choosingRamp).toBe(false)
   expect(p.rackOpen || p.divertEast).toBe(false)
   p.send('ramp', 0, 2)
   expect(g.pairTime).toBe(6)
@@ -429,8 +441,8 @@ it('preserves two physical locks through a turn change, covers staggered release
   p.send('core')
   tick(3)
   expect(g.save).toBe(8)
-  expect(g.goal).toBe('SPACE OR TAP TO FIRE')
-  g.fire()
+  expect(g.goal).toBe('BOTH FLIPS TO FIRE')
+  fire()
   expect(p.releaseRack).toHaveBeenCalledOnce()
   p.send('release', 1, 2)
   drain(3, 2)
@@ -477,7 +489,7 @@ it('upgrades jackpots during Surge, allows one Dispatch wildcard per pair, requi
   expect(g.superSide).toBe(1)
   p.send('core', 0, 1)
   expect(g.goal).toBe('FIRE AT RIGHT GRID')
-  g.fire()
+  fire()
   p.send('bank', 5, 2)
   expect(g.superSide).toBe(1)
   const score = g.score
@@ -519,7 +531,7 @@ it('calls the missing Grid side during a capture, then opens the choice again', 
   grid(0)
   p.send('core')
   expect(g.goal).toBe('FIRE AT RIGHT GRID')
-  g.fire()
+  fire()
   p.send('bank', 5)
   expect(g.calledBank).toBe(-1)
 })
@@ -535,7 +547,7 @@ it('keeps pass and shot identity independent across three balls, including spinn
   p.send('dispatch', 0, 1)
   expect(g.relay).toBe(2)
   p.send('core', 0, 2)
-  g.fire()
+  fire()
   p.send('bank', 1, 1)
   expect(g.transformers[0]).toBe(false)
   p.send('bank', 2, 2)
@@ -589,7 +601,7 @@ it('starts Black Start over a stored Dispatch after a late jackpot, then wins wi
   expect(g.phaseReady || p.rackOpen || p.spillEast).toBe(false)
   expect(g.blackReady).toBe(true)
   p.send('core')
-  g.fire()
+  fire()
   tick()
   expect(g.mode).toBe('black')
   expect(p.pending).toBe(2)
@@ -725,7 +737,7 @@ it('preserves parked locks and a qualified finale when a tilt interrupts the ope
   expect(p.locked).toBe(2)
   plunge()
   p.send('core')
-  g.fire()
+  fire()
   release()
   expect(g.mode).toBe('black')
   expect(p.live).toBe(3)

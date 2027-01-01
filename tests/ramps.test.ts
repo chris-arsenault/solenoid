@@ -65,9 +65,9 @@ it('feeds an alternating four-ramp sequence with no intervening bank shots', () 
   const { p, b, tick, events, until } = table(0)
   // Wait from each actual return switch. Nothing resets the ball in between.
   for (const [side, delay] of [
-    [0, 354],
-    [1, 368],
-    [0, 361],
+    [0, 369],
+    [1, 384],
+    [0, 376],
   ]) {
     until(() => events.includes('inlane' + side))
     expect(b.vy).toBeGreaterThan(625)
@@ -101,50 +101,31 @@ it('latches the selected fork through an occupied crossing and feeds the upper f
   expect(events.filter((e) => e === 'gate1')).toHaveLength(2)
 })
 
-it('routes the same right-ramp shot to either flipper with one gate press during the climb', () => {
+it('reads the flippers on the climb and locks the chosen route until steel clears the blade', () => {
   for (const upper of [false, true]) {
     const events: string[] = []
-    const game = new Game((name, _s, _pan, index) => events.push(name + index))
-    const p = game.physics
-    let now = 0
-    function until(ms: number) {
-      while (now < ms) {
-        game.step(0.001)
-        now++
-      }
+    const g = new Game((name, _s, _pan, index) => events.push(name + index))
+    const p = g.physics
+    const b = p.balls[0]
+    approach(b, 1)
+    const until = (condition: () => boolean) => {
+      for (let i = 0; i < 2000 && !condition(); i++) g.step(0.001)
+      expect(condition()).toBe(true)
     }
-    function press(side: 'left' | 'right', start: number, end: number) {
-      until(start)
-      game.flip(side, true)
-      until(end)
-      game.flip(side, false)
-    }
-
-    expect(game.canSwitchRamp).toBe(false)
-    game.launch(145 / 950)
-    game.switchRamp()
-    expect(p.divertEast).toBe(false)
-    press('right', 2521, 6721) // Soft plunge, Dispatch and a right cradle.
-    press('right', 7513, 7593) // Left ramp.
-    press('left', 9334, 9414) // Transfer to right ramp.
-    until(9594)
-    expect(p.balls[0].lift).toBe(1)
-    expect(game.canSwitchRamp).toBe(true)
-    events.length = 0
-    if (upper) game.switchRamp()
-    until(9800)
-    expect(events).toContain('ramp1')
-    expect(game.canSwitchRamp).toBe(false)
-    game.switchRamp() // The blade is occupied. This press must not queue.
-    expect(p.divertEast).toBe(upper)
+    const side = upper ? 'right' : 'left'
+    expect(g.choosingRamp).toBe(false)
+    until(() => g.choosingRamp)
+    g.flip(side, true)
+    until(() => !g.choosingRamp)
     expect(p.upperRoute).toBe(upper)
-    press('right', 10330, 10430)
-    until(10850)
-    expect(events.includes('inlane1')).toBe(!upper)
+    g.flip(side, false)
+    g.flip(upper ? 'left' : 'right', true)
+    until(() => events.includes('ramp1'))
+    expect(p.upperRoute).toBe(upper)
+    g.flip(upper ? 'left' : 'right', false)
+    until(() => events.includes(upper ? 'divert1' : 'inlane1'))
     expect(events.includes('divert1')).toBe(upper)
-    expect(events.includes('dispatch0')).toBe(upper)
-    expect(game.seals[1]).toBe(upper)
-    expect(p.upperRoute).toBe(false)
+    until(() => !p.upperRoute)
   }
 })
 
@@ -153,19 +134,21 @@ it('can throw the blade above ground-level traffic without touching it', () => {
   const p = game.physics
   const b = p.balls[0]
   Object.assign(b, { waiting: false, x: 525, y: 260, vy: -1200 })
-  expect(game.canSwitchRamp).toBe(true)
-  game.switchRamp()
-  game.step(0.001)
+  p.serve()
+  approach(p.balls[1], 1)
+  game.flip('right', true)
+  for (let i = 0; i < 12; i++) game.step(0.001)
   expect(p.upperRoute).toBe(true)
   expect(b.vx).toBe(0)
-  expect(b.vy).toBeLessThan(-1190)
+  expect(b.vy).toBeLessThan(-1100)
 })
 
 it('allows a live orbit beneath a held ball and a gravity restart without a second credit', () => {
   const { p, b, tick, events, until } = table(0)
   p.captureRamp = true
   until(() => p.holdSide === 0)
-  expect(b.vy).toBe(0)
+  tick(250)
+  expect(Math.abs(b.vy)).toBeLessThan(5)
   p.serve()
   const under = p.balls[1]
   Object.assign(under, { waiting: false, x: 39, y: 300, vy: -1300 })
@@ -173,9 +156,10 @@ it('allows a live orbit beneath a held ball and a gravity restart without a seco
   expect(Math.hypot(under.x - b.x, under.y - b.y)).toBeLessThan(R)
   expect(b.z - under.z).toBeGreaterThan(2 * R)
   expect(under.vy).toBeLessThan(-1100)
-  expect(b.vy).toBe(0)
+  const before = b.vy
+  expect(Math.abs(before)).toBeLessThan(5)
   p.releaseHolds()
-  expect(b.vy).toBe(0)
+  expect(b.vy).toBe(before)
   tick(150)
   expect(b.vy).toBeGreaterThan(100)
   until(() => events.includes('inlane0'))

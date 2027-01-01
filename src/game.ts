@@ -154,16 +154,8 @@ export class Game {
     return this.mode !== 'phase' && !this.cooldown && !this.tilted && !this.gameOver
   }
 
-  get canSwitchRamp() {
-    const p = this.physics
-    return this.gateEnabled && p.live > p.pending && !p.magnet && !p.rampSwitchBlocked
-  }
-
-  switchRamp() {
-    if (!this.canSwitchRamp) return
-    this.upper = !this.upper
-    this.equipment()
-    this.announce(this.upper ? 'RIGHT RAMP > UPPER' : 'RIGHT RAMP > LOWER')
+  get choosingRamp() {
+    return this.gateEnabled && !this.physics.magnet && this.physics.choosingRamp
   }
 
   private equipment() {
@@ -171,7 +163,10 @@ export class Game {
     const spare = this.freePlay && p.locked < 2
     p.rackOpen = spare && p.drops.every(Boolean)
     p.spillEast = spare && this.charge === 8 && !this.dispatchReady
-    p.divertEast = this.upper && this.gateEnabled
+    // The ramp entrance switch enables the cabinet buttons until steel
+    // reaches the blade. With neither pressed the earned route stands.
+    p.divertEast =
+      this.choosingRamp && this.left !== this.right ? this.right : this.upper && this.gateEnabled
     p.captureRamp =
       this.mode === 'phase' &&
       !this.cooldown &&
@@ -196,11 +191,12 @@ export class Game {
     const p = this.physics
     if (this.gameOver) return 'GAME OVER'
     if (this.tilted) return 'TILT'
-    if (p.ready) return 'PLUNGE FOR LIT LANE'
+    if (p.ready) return 'PLUNGE · HOLD BOTH'
     if (p.magnet) {
       const aim = this.calledBank
-      return aim >= 0 ? 'FIRE AT ' + leftRight[aim] + ' GRID' : 'SPACE OR TAP TO FIRE'
+      return aim >= 0 ? 'FIRE AT ' + leftRight[aim] + ' GRID' : 'BOTH FLIPS TO FIRE'
     }
+    if (this.choosingRamp) return 'L LOWER    R UPPER'
     if (this.pairTime) return leftRight[1 - p.holdSide] + ' RAMP TO PAIR'
     if (this.blackReady) return 'CORE FOR BLACK START'
     if (this.mode === 'black') {
@@ -236,18 +232,16 @@ export class Game {
     if (down && !this[side] && !this.gameOver && !this.tilted) {
       if (this.physics.ready && this.skill >= 0)
         this.skill = (this.skill + (side === 'left' ? 2 : 1)) % 3
+      else if (this.physics.magnet && this[side === 'left' ? 'right' : 'left']) this.physics.fire()
       else if (side === 'left') this.lanes.push(this.lanes.shift()!)
       else this.lanes.unshift(this.lanes.pop()!)
     }
     this[side] = down
+    if (this.choosingRamp) this.equipment()
   }
 
   launch(power: number) {
     if (this.physics.ready && !this.gameOver && !this.tilted) this.physics.plunge(power)
-  }
-
-  fire() {
-    if (this.physics.magnet && !this.gameOver && !this.tilted) this.physics.fire()
   }
 
   nudge(dir: number) {

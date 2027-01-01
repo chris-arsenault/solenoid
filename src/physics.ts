@@ -1,6 +1,9 @@
-import { batLength, clamp, contact, down, edge, normal, type Bat, type Sphere } from './contact'
+import { clamp, contact, down, edge, normal, type Sphere } from './contact'
+import { deckContact } from './deck'
+import { makeBat, driveBat } from './flipper'
 import type { Hit } from './events'
-import { inDiverter, rampContact, ramps, updateDiverter, type RampState } from './ramps'
+import { Plunger } from './plunger'
+import { inDiverter, rampContact, rampField, ramps, updateDiverter, type RampState } from './ramps'
 import {
   R,
   core,
@@ -91,19 +94,9 @@ function makeBall(id: number, auto: boolean): Ball {
   }
 }
 
-function makeBat({ x, y, side, rest }: (typeof pivots)[number]): Bat {
-  const angle = rest * rad
-  return {
-    x,
-    y,
-    side,
-    r: 11,
-    tip: 7,
-    angle,
-    omega: 0,
-    x2: x + side * batLength * Math.cos(angle),
-    y2: y + batLength * Math.sin(angle),
-  }
+// A ramp magnet applies force. Only closed mechanical sockets pin the ball.
+function fixed(b: Ball) {
+  return b.held !== null && b.held !== 'hold'
 }
 
 function collide(a: Ball, b: Ball) {
@@ -111,11 +104,11 @@ function collide(a: Ball, b: Ball) {
     y = a.y - b.y,
     z = a.z - b.z
   const d2 = x * x + y * y + z * z
-  if (d2 >= 4 * R * R || !d2 || (a.held && b.held)) return
+  if (d2 >= 4 * R * R || !d2 || (fixed(a) && fixed(b))) return
   const d = Math.sqrt(d2)
-  if (a.held || b.held) {
-    const sign = a.held ? -1 : 1
-    contact(a.held ? b : a, (sign * x) / d, (sign * y) / d, (sign * z) / d, 2 * R - d, 0.8, 0.05)
+  if (fixed(a) || fixed(b)) {
+    const sign = fixed(a) ? -1 : 1
+    contact(fixed(a) ? b : a, (sign * x) / d, (sign * y) / d, (sign * z) / d, 2 * R - d, 0.8, 0.05)
     return
   }
   const impulse = Math.max(0, (-0.96 * ((a.vx - b.vx) * x + (a.vy - b.vy) * y + (a.vz - b.vz) * z)) / d2)
@@ -154,6 +147,7 @@ function seat(b: Ball, socket: { x: number; y: number }, range: number, dt: numb
 
 export class Physics {
   balls: Ball[] = []
+  readonly plunger = new Plunger()
   flippers = pivots.map(makeBat)
   drops = [false, false, false]
   rackOpen = false
@@ -196,7 +190,7 @@ export class Physics {
     }
   }
   get ready() {
-    return this.balls.some((b) => b.waiting && !b.auto)
+    return !this.plunger.travel && this.balls.some((b) => b.waiting && !b.auto)
   }
   get magnet() {
     return this.balls.some((b) => b.held === 'core')
@@ -226,8 +220,8 @@ export class Physics {
   private shooterBusy() {
     return this.balls.some((b) => (b.x > 564 && b.y > 205 && b.z < 33) || b.route === 'launch')
   }
-  get rampSwitchBlocked() {
-    return this.shooterBusy() || this.balls.some(inDiverter)
+  get choosingRamp() {
+    return this.balls.some((b) => b.lift === 1) && !this.balls.some(inDiverter)
   }
   serve(auto = false) {
     if (this.disabled || this.pending + this.balls.length >= 3) return false
@@ -239,22 +233,12 @@ export class Physics {
     this.queued.length = 0
   }
   plunge(power: number) {
-    const b = this.balls.find((b) => b.waiting && !b.auto)
-    if (b && !this.disabled) this.launch(b, power)
-  }
-  private launch(b: Ball, power: number) {
-    b.waiting = false
-    b.route = 'launch'
-    // A short pull can roll back to the plunger. The next band trickles
-    // through the shooter wire onto the upper bat before reaching the lanes.
-    const pull = clamp(power)
-    b.vy = -(1450 + 850 * pull * (1.7 - 0.7 * pull))
-    this.hit('launch', 0, 0.6 + 0.4 * power, 1, b.id)
+    if (this.ready && !this.disabled) this.plunger.release(power)
   }
   nudge(direction: number) {
     if (this.disabled) return
     for (const b of this.balls)
-      if (!b.waiting && !b.held) {
+      if (!b.waiting && !fixed(b)) {
         b.vx += direction * 315
         b.vy -= direction ? 90 : 360
       }
@@ -350,17 +334,24 @@ export class Physics {
     updateDiverter(this)
     this.driveSpinner(dt)
     this.driveBats(dt, left, right)
+    this.plunger.step(dt)
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i]
       if (b.waiting) {
-        if (
+        const speed = this.plunger.strike(b)
+        if (speed) {
+          b.waiting = false
+          b.route = 'launch'
+          this.hit('launch', 0, clamp(speed / 2400), 1, b.id)
+        } else if (
+          !this.plunger.travel &&
           (b.auto || this.disabled) &&
           !this.balls.some((o) => o !== b && o.z < 33 && (o.x > 564 || o.y < 160))
         )
-          this.launch(b, 0.9)
+          this.plunger.release(1)
         continue
       }
-      if (b.held) this.heldBall(b, dt)
+      if (fixed(b)) this.heldBall(b, dt)
       else this.move(b, dt)
       if (b.y > 1116) {
         this.balls.splice(i, 1)
@@ -414,17 +405,8 @@ export class Physics {
       const f = this.flippers[i],
         p = pivots[i]
       const on = !this.disabled && (i === 0 ? left : right)
-      const rest = p.rest * rad,
-        raised = p.raised * rad
-      if (on && f.angle === rest) this.hit('flip', i, 0.75, pan(f.x), -1)
-      f.omega += (on ? -p.accel : 425) * dt
-      f.angle += f.omega * dt
-      if (f.angle <= raised || f.angle >= rest) {
-        f.angle = clamp(f.angle, raised, rest)
-        f.omega = 0
-      }
-      f.x2 = f.x + f.side * batLength * Math.cos(f.angle)
-      f.y2 = f.y + batLength * Math.sin(f.angle)
+      if (on && !f.energized) this.hit('flip', i, 0.75, pan(f.x), -1)
+      driveBat(f, p, on, dt)
     }
   }
 
@@ -482,13 +464,14 @@ export class Physics {
     b.switchTime -= dt
     b.batTime -= dt
     this.devices(b, dt)
-    if (b.held) return
+    if (fixed(b)) return
+    if (b.pole) rampField(b, dt, this)
     b.vy += down * dt
     b.vz -= normal * dt
     b.x += b.vx * dt
     b.y += b.vy * dt
     b.z += b.vz * dt
-    if (b.z < R) contact(b, 0, 0, 1, R - b.z, 0.25, 0.09)
+    if (b.z < R + 0.4) deckContact(b, dt)
     if (b.z > glass - R) contact(b, 0, 0, -1, b.z - glass + R, 0.38, 0.12)
     // The timber sides and headboard extend all the way to the glass.
     if (b.x < R + 3) contact(b, 1, 0, 0, R + 3 - b.x, 0.45, 0.12)
@@ -498,8 +481,23 @@ export class Physics {
     if (b.held) return
     this.deck(b)
     if (b.z >= 32.5) return
-    if (b.x > 564 && b.y > shooter.y && b.vy > 0) {
-      Object.assign(b, makeBall(b.id, b.auto || this.disabled || b.route !== 'launch'))
+    if (b.x > 564 && b.y >= shooter.y) {
+      // A rollback compresses the shaft again. Close the trough switch
+      // only after the spring, rolling ball and spin have settled.
+      this.plunger.strike(b)
+      if (
+        !this.plunger.travel &&
+        Math.abs(this.plunger.velocity) < 8 &&
+        Math.hypot(b.vx, b.vy, b.vz) < 8 &&
+        Math.hypot(b.wx, b.wy) < 20
+      ) {
+        // A crooked return can leave the next plunge off-center.
+        b.auto ||= this.disabled || b.route !== 'launch'
+        b.route = null
+        b.waiting = true
+        this.plunger.velocity = 0
+        b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0
+      }
       return
     }
     this.switches(b, x, y)
@@ -507,7 +505,9 @@ export class Physics {
 
   private switches(b: Ball, x: number, y: number) {
     const p = pan(b.x)
-    if (b.route === 'launch' && b.x <= 546 && b.y < 221) {
+    // The gate stays open until the ball clears it laterally. A marginal
+    // plunge can cross this line just below the gate's lower end.
+    if (b.route === 'launch' && b.x <= 546) {
       b.route = 'plunge'
       this.hit('entry', 0, 1, p, b.id)
     }
@@ -625,7 +625,7 @@ export class Physics {
     for (let i = 0; i < this.flippers.length; i++) {
       const f = this.flippers[i]
       if (Math.abs(b.y - f.y) > 106 || Math.abs(b.x - f.x) > 106) continue
-      const speed = edge(b, f.x, f.y, f.x2, f.y2, f.r, f.omega === 0 ? 0.55 : 0.88, 0.75, f)
+      const speed = edge(b, f.x, f.y, f.x2, f.y2, f.r, 0.88, 0.75, f)
       if (speed > 85 && b.batTime <= 0) {
         b.batTime = 0.03
         this.hit('bat', i, clamp(speed / 2800), p, b.id)

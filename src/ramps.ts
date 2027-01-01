@@ -16,6 +16,7 @@ export interface Section {
 export interface RampState {
   lift?: number // entrance switch passed, awaiting the corresponding summit
   fork?: boolean // qualified east shot, awaiting a single exit switch
+  pole?: { side: number; current: number; reported: boolean }
 }
 
 function cuts(n: number, at: (t: number) => Section) {
@@ -236,6 +237,62 @@ function brake(b: Ball, dt: number, k: number, prevY: number, start: number, end
   b.wz *= drag
 }
 
+// A pole beneath the rail pulls the steel down and toward its center.
+// The field falls off smoothly over 20 mm of travel along the track,
+// sooner for airborne steel. Eddy losses bleed off speed and spin. Apply
+// this before surface contact so the rail carries the extra normal load.
+function attract(b: Ball, pole: Section, current: number, dt: number) {
+  const x = pole.x - b.x,
+    y = pole.y - b.y,
+    z = pole.z - b.z
+  const distance = x * x + y * y + z * z
+  const field = (current * clamp(1 - (distance - R * R) / (20 * 20))) ** 2
+  if (!field) return false
+  const pull = 2800 * field * dt
+  const drag = Math.exp(-64 * field * dt)
+  const spin = Math.exp(-28 * field * dt)
+  b.vx = (b.vx + x * pull) * drag
+  b.vy = (b.vy + y * pull) * drag
+  b.vz = (b.vz + z * pull) * drag
+  b.wx *= spin
+  b.wy *= spin
+  b.wz *= spin
+  return true
+}
+
+// The opto powers the magnet. A capture indication leaves the steel
+// free to roll, respond to nudges or be knocked out by another ball.
+export function rampField(b: Ball, dt: number, machine: Physics) {
+  const coil = b.pole
+  if (!coil) return
+  const held = b.held === 'hold'
+  const powered =
+    machine.captureRamp && !machine.disabled && (held || (!coil.reported && machine.holdSide < 0))
+  // Rise and decay of the coil current. Force scales with its square.
+  const tau = powered ? 0.006 : 0.003
+  coil.current += (Number(powered) - coil.current) * (1 - Math.exp(-dt / tau))
+  const m = ramps[coil.side].magnet
+  const inside = attract(b, m, coil.current, dt)
+  if (!inside || coil.current < 0.001) b.pole = undefined
+  if (coil.reported) {
+    if (held && (!inside || !powered)) machine.releaseHolds()
+    return
+  }
+
+  // Resolve the shot once it settles near the pole or passes through.
+  // This allows two near-simultaneous approaches to make a pair.
+  const caught = inside && powered
+  if (caught && (Math.hypot(b.x - m.x, b.y - m.y) >= 5 || Math.hypot(b.vx, b.vy, b.vz) >= 110)) return
+  coil.reported = true
+  const pan = clamp((b.x - 288) / 288, -1, 1)
+  machine.hit('ramp', coil.side, 1, pan, b.id)
+  if (caught) {
+    b.held = 'hold'
+    b.slot = coil.side
+    machine.hit('hold', coil.side, 1, pan, b.id)
+  }
+}
+
 export function rampContact(
   b: Ball,
   prevX: number,
@@ -296,13 +353,8 @@ export function rampContact(
     if (b.y > prevY && b.y > y && Math.abs(b.x - m.x) < 16 && b.z > m.z) {
       b.lift = undefined
       b.fork = i === 1
-      machine.hit('ramp', i, 1, pan, b.id)
-      if (machine.captureRamp && machine.holdSide < 0) {
-        b.held = 'hold'
-        b.slot = i
-        b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0
-        machine.hit('hold', i, 1, pan, b.id)
-      }
+      if (machine.captureRamp && machine.holdSide < 0) b.pole = { side: i, current: 0, reported: false }
+      else machine.hit('ramp', i, 1, pan, b.id)
     }
   }
   if (b.fork && prevY <= pivot.y && b.y > pivot.y && b.z > pivot.z) {

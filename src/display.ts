@@ -63,10 +63,10 @@ export function skyline(game: Game, tick: number) {
 
 export function readout(g: Game) {
   const p = g.physics
-  if (g.gameOver) return 'PRESS LAUNCH TO REPLAY'
+  if (g.gameOver) return 'BOTH FLIPS TO REPLAY'
   if (g.tilted) return 'BONUS FORFEITED'
   if (g.message) return g.message
-  if (p.magnet) return g.calledBank < 0 ? 'FIRE WHEN GREEN' : 'SPACE OR TAP TO FIRE'
+  if (p.magnet) return g.calledBank < 0 ? 'FIRE WHEN GREEN' : 'BOTH FLIPS TO FIRE'
   if (p.ready) return 'FLIP TO MOVE STAR'
   if (g.pairTime) return 'OTHER RAMP  ' + (g.pairs === 0 ? '300K' : g.pairs === 1 ? '500K' : '400K')
   if (g.lastChance) return 'JACKPOT  ' + g.pot / 1000 + 'K'

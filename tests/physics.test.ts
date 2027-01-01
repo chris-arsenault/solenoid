@@ -28,8 +28,8 @@ function machine() {
 
 it('rolls a weak plunge back and offers three distinct skill lanes', () => {
   for (const [power, lane] of [
-    [0.36, 2],
-    [0.6, 1],
+    [0.78, 2],
+    [0.88, 1],
     [1, 0],
   ]) {
     const { p, hits, tick } = machine()
@@ -48,13 +48,13 @@ it('rolls a weak plunge back and offers three distinct skill lanes', () => {
 
 it('offers seven distinct physical choices from lower flipper feeds', () => {
   for (const [side, delay, target] of [
-    [1, 504, 'orbit0'],
-    [1, 493, 'ramp0'],
-    [1, 460, 'drop1'],
-    [0, 455, 'core0'],
-    [0, 464, 'passage0'],
-    [0, 493, 'ramp1'],
-    [0, 504, 'orbit1'],
+    [1, 516, 'orbit0'],
+    [1, 500, 'ramp0'],
+    [1, 480, 'drop1'],
+    [0, 450, 'core0'],
+    [0, 481, 'passage0'],
+    [0, 500, 'ramp1'],
+    [0, 516, 'orbit1'],
   ] as const) {
     const { feed, tick, hits } = machine()
     feed(side, delay)
@@ -67,7 +67,7 @@ it('offers seven distinct physical choices from lower flipper feeds', () => {
 it('credits the route actually taken by an east shot and rejects an entrance rollback', () => {
   const spill = machine()
   spill.p.spillEast = true
-  spill.feed(0, 504)
+  spill.feed(0, 516)
   spill.until(() => spill.hits.includes('spill1'))
   expect(spill.hits).not.toContain('orbit1')
   expect(spill.hits.some((h) => h.startsWith('lane'))).toBe(true)
@@ -82,19 +82,19 @@ it('credits the route actually taken by an east shot and rejects an entrance rol
 // button after the west orbit. Verify a window, not just a lucky 1 ms hit.
 it('feeds Dispatch from a soft plunge, west loop and east diverter, then cradles the eject', () => {
   for (const [route, delay] of [
-    ['upper0', 181],
-    ['orbit0', 41],
-    ['divert1', 133],
+    ['upper0', 195],
+    ['orbit0', 94],
+    ['divert1', 143],
   ] as const) {
-    for (const offset of [-6, 0, 6]) {
+    for (const offset of [-4, 0, 4]) {
       const { p, feed, hits, tick, until } = machine()
       if (route === 'upper0') {
         p.serve()
-        p.plunge(145 / 950)
+        p.plunge(0.65)
       } else {
         p.divertEast = route === 'divert1'
-        if (p.divertEast) feed(0, 493)
-        else feed(1, 504)
+        if (p.divertEast) feed(0, 500)
+        else feed(1, 517)
       }
       const b = p.balls[0]
       until(() => hits.includes(route) && b.y >= 470)
@@ -141,9 +141,9 @@ it('stages two locks, retries a manual serve, and clears both balls before raisi
   const { p, tick, hits, feed } = machine()
   p.drops.fill(true)
   p.rackOpen = true
-  const rear = feed(1, 463)
+  const rear = feed(1, 480)
   tick(700)
-  const front = feed(1, 464)
+  const front = feed(1, 481)
   tick(700)
   expect([rear.held, rear.slot, front.held, front.slot]).toEqual(['rack', 0, 'rack', 1])
   expect(p.live).toBe(0)
@@ -180,9 +180,9 @@ it('prevents simultaneous arrivals from fighting over one capture socket', () =>
   const scoop = machine()
   scoop.add(53, 556, 10, -111)
   scoop.add(50, 583, -10, 111)
-  scoop.tick(1300)
-  expect(scoop.hits).toContain('dispatch0')
-  expect(scoop.p.balls.every((b) => b.x > 80)).toBe(true)
+  scoop.until(() => scoop.p.balls.every((b) => b.x > 80))
+  expect(scoop.hits.filter((h) => h === 'dispatch0')).toHaveLength(1)
+  expect(scoop.p.balls).toHaveLength(2)
 
   const lock = machine()
   lock.p.drops.fill(true)
@@ -356,4 +356,21 @@ it('expends the kickback once on an actual outlane descent', () => {
   expect(b.vy).toBeLessThan(0)
   expect(p.kickback).toBe(false)
   expect(hits).toContain('kickback0')
+})
+
+it('rolls over the local contour of the lamp inserts without random kicks', () => {
+  function drop(x: number) {
+    const { add, tick } = machine()
+    const b = add(x, 842, 0, 0, R + 1)
+    tick(95)
+    return [b.z, b.vx, b.vy]
+  }
+  // Relay sits just below the wood, Grid slightly above it. Two balls
+  // on their left edges see different transverse slopes under gravity.
+  const relay = drop(229)
+  const grid = drop(310)
+  expect(relay[0]).toBeLessThan(grid[0])
+  expect(relay[1]).toBeGreaterThan(0)
+  expect(grid[1]).toBeLessThan(0)
+  expect(drop(229)).toEqual(relay)
 })

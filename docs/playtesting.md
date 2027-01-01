@@ -2,22 +2,20 @@
 
 These results come from scripted input, including two runs in the browser from a fresh game. The tests exercise timing, reachability and reliability. Human learning time, reaction to the sound mix and play on physical phones remain open.
 
-## From the plunger to the finale
+## Flipper controls and physical mechanisms
 
-The route search tried different control timings from the same incoming ball position. It chose a sequence of button presses and releases, then played it back from the beginning. The browser received only the controls and a controlled clock. It had to match the score at each checkpoint. Each route worked with keyboard events in Chromium and again with touchscreen events at phone sizes.
+Two fresh production runs in Chromium used only the left and right flipper keys, including pulling the shooter and firing the Core. Both used a controlled clock. A desktop run restored the city with 12,972,250 points and matched 46 score checkpoints. A portrait run started In Phase three times, earned a reserve and matched all 54 Chromium reference scores. The [shorter automated replay](../tests/play.test.ts) links a soft plunge, an upper delivery, a cradle, four alternating ramp shots and a fired bank.
 
-| Run | Observed result |
-| --- | --- |
-| City Restored | 42 score checkpoints in 73.416 seconds after the first launch. All four seals, both locks, three jackpots and a Super. Two grounds, a delivery from the upper bat and a final aimed shot. 8,510,250 on ball one. |
-| In Phase | 54 score checkpoints in 96.332 seconds. Eleven magnetic holds, ten pairs over two starts and one reserve ball. 9,379,160 on ball one. |
+The long portrait run first diverged from the Node reference at score checkpoint 50. Running the simulation alone in both engines with identical controls showed small floating-point differences in steel velocity before the trajectories separated. The two engines reached different scores. For the portrait retry, the reference came from the isolated simulation running in Chromium. Cross-engine frame-exact replay is not guaranteed.
 
-These are planned shots with precise timing. The [shorter automated replay](../tests/play.test.ts) covers a soft plunge, an upper delivery, a catch, four alternating ramp shots and a fired bank in the normal test suite.
+- The [flipper tests](../tests/flipper.test.ts) check coil rise and hold, recoil, angular momentum and backspin. A sweep from each inlane at 575 mm/s found shots for both ramps, both orbits, the Core, drops and the jet passage.
+- The [plunger tests](../tests/plunger.test.ts) check stroke time, spring work, recoil, automatic feeds and marginal shots. All 1,401 integer millisecond holds from zero to full draw either entered play or returned to the shooter. The power guide is approximate.
+- The [ramp tests](../tests/ramps.test.ts) send the same approach down either branch by holding a flipper during the climb. The [magnet tests](../tests/magnets.test.ts) exercise field buildup, escape, knockout and simultaneous arrivals. A sweep of 2,100 entries included 1,640 captures, 391 escapes and 69 shots that never reached the magnet. After release, each ball that reached the field passed its inlane with one ramp credit.
+- All 600 simulated games reached game over. The run included 200 games with no flips and two groups of 200 with randomized reactions. In Phase started in 140 games and Surge in 33. Six games reached Black Start and two restored the city. These are automated stress results.
 
-### Right ramp fork
+## Earlier cabinet tests
 
-After adding manual gate control, both keyboard runs matched all 96 score checkpoints in Chromium. In a separate phone-sized touch replay, one press of Gate 9.594 seconds after launch changed the same climbing shot from a lower inlane return to an upper-flipper delivery. At 10.85 seconds the lower route had 252,000 and the upper route had completed Relay for 591,000 total. The [ramp test](../tests/ramps.test.ts) repeats the shot from the plunger and checks that a second command while the blade is occupied has no effect.
-
-A separate sweep varied speed, entry offset and angle at the right ramp mouth. Of 1,953 paired trials, 1,547 reached the selected exit in both blade positions and 406 fell short in both. This measures routing for the sampled approaches. It does not estimate a player's chance of making the shot.
+The remaining results describe the preceding mechanical model and controls. They provide a baseline for comparison. The endurance run predates the flipper, shooter, magnet and deck changes.
 
 ## How often did the action open up?
 

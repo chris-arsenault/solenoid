@@ -1,3 +1,4 @@
+import { drawLength } from './plunger'
 import type { Game } from './game'
 import type { Cue } from './events'
 import {
@@ -8,6 +9,7 @@ import {
   drops,
   inlanes,
   lanes,
+  inserts,
   outlanes,
   pops,
   rack,
@@ -999,8 +1001,7 @@ function progress(game: Game, time: number, pulse: boolean) {
   const seals = ['HYDRO', 'RELAY', 'GRID', 'SURGE']
   const final = game.mode === 'black'
   for (let i = 0; i < 4; i++) {
-    const x = middle + 81 * (i - 1.5),
-      y = 846 - 14 * (i - 1.5) ** 2
+    const { x, y } = inserts[i]
     const color = [blue, gold, green, red][i]
     const on = game.seals[i]
     at(x, y, -(i - 1.5) * 0.21, () => {
@@ -1137,9 +1138,9 @@ function flippers(game: Game) {
     })
   }
 }
-function plunger(power: number) {
+function plunger(power: number, travel: number) {
   const { x, y } = shooter
-  const tip = y + 12 + power * 59
+  const tip = y + R + travel
   plate(x - 7, tip, 14, 116, metal(x, tip, 10))
   for (let i = 0; i < 9; i++) {
     const yy = tip + 13 + (i * (1171 - tip - 13)) / 9
@@ -1148,8 +1149,16 @@ function plunger(power: number) {
   }
   plate(x - 16, tip - 4, 32, 14, '#bd2214')
   plate(x - 15, tip - 5, 30, 5, '#ff7959')
-  for (let i = 0; i < 16; i++) plate(x - 15, 990 - i * 12, 15, 7, i < power * 16 ? gold : '#030917')
-  for (const [i, at] of [14, 9, 5].entries()) print(x + 10, 992 - at * 12, 'AMP'[i], 17, paper, 4)
+  // Give the useful end of the stroke most of the dial. The first
+  // quarter covers the weak draws that roll back to the spring.
+  const travelMark = (fraction: number) =>
+    990 - (fraction <= 0.6 ? 80 * fraction : 48 + 360 * (fraction - 0.6))
+  for (let i = 0; i < 24; i++) {
+    const y = 990 - i * 8
+    plate(x - 15, y, 14, 5, y > travelMark(power) ? gold : '#030917')
+  }
+  for (const [i, at] of [0.98, 0.88, 0.78].entries())
+    print(x + 10, travelMark(at) + 2, 'AMP'[i], 17, paper, 4)
 }
 // A hard dark silhouette against lit inserts, a white rim against the
 // wood and a narrow reflected horizon across the polished steel.
@@ -1232,9 +1241,9 @@ export async function createView(canvas: HTMLCanvasElement) {
     bankLights(game, pulse)
     turret(game, time, inductor)
     flippers(game)
-    plunger(power)
+    plunger(power, p.ready ? drawLength(power) : p.plunger.travel)
     for (const b of p.balls) {
-      const y = b.y + (b.waiting ? power * 59 : 0)
+      const y = b.y
       circle(b.x + 4, y + 5, R + 3, '#000b')
       if (b.z < 32.5 && b.lift === undefined)
         c.drawImage(steel, b.x - 36, y - lift * b.z - ballHeight / 2, 72, ballHeight)

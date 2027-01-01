@@ -1,4 +1,4 @@
-import { R } from './table'
+import { R, ballMass } from './table'
 
 export interface Sphere {
   x: number
@@ -21,6 +21,12 @@ export interface Bat {
   omega: number
   x2: number
   y2: number
+  rest: number
+  raised: number
+  inertia: number
+  current: number
+  energized: boolean
+  holding: boolean
 }
 
 export const clamp = (t: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, t))
@@ -40,14 +46,12 @@ export function contact(
   depth: number,
   bounce: number,
   grip: number,
-  ux = 0,
-  uy = 0,
 ) {
   b.x += depth * nx
   b.y += depth * ny
   b.z += depth * nz
-  const x = b.vx - ux - b.wy * nz + b.wz * ny
-  const y = b.vy - uy - b.wz * nx + b.wx * nz
+  const x = b.vx - b.wy * nz + b.wz * ny
+  const y = b.vy - b.wz * nx + b.wx * nz
   const z = b.vz - b.wx * ny + b.wy * nx
   const v = x * nx + y * ny + z * nz
   if (v >= 0) return 0
@@ -63,6 +67,60 @@ export function contact(
   b.wy += 2.5 * drag * (nz * tx - nx * tz)
   b.wz += 2.5 * drag * (nx * ty - ny * tx)
   return -v
+}
+
+// Resolve the angular recoil of a bat and the ball together. Impulses are
+// divided by ball mass, as in contact(). The pivot is fixed to the cabinet.
+function strike(
+  b: Sphere,
+  bat: Bat,
+  nx: number,
+  ny: number,
+  depth: number,
+  bounce: number,
+  grip: number,
+) {
+  b.x += depth * nx
+  b.y += depth * ny
+  const rx = b.x - bat.x - nx * R
+  const ry = b.y - bat.y - ny * R
+  const arm = bat.side * (rx * ny - ry * nx)
+  const tangent = bat.side * (rx * nx + ry * ny)
+  const closing = bat.omega * arm - b.vx * nx - b.vy * ny
+  if (closing <= 0) return 0
+  const slip = bat.omega * tangent + b.vx * ny - b.vy * nx + b.wz
+  const lift = b.wx * ny - b.wy * nx - b.vz
+  const target = closing * (closing < 95 ? 1 : 1 + bounce)
+
+  // A strike into a seated stop loads the cabinet instead of rotating the
+  // bat. In the opposite direction the same hit can knock a held bat down.
+  const blocked =
+    bat.omega === 0 && ((bat.angle === bat.rest && arm < 0) || (bat.angle === bat.raised && arm > 0))
+  const k = blocked ? 0 : ballMass / (bat.inertia * 1e6) // kg m² to kg mm²
+  const a = 1 + arm * arm * k
+  const c = 3.5 + tangent * tangent * k
+  const cross = arm * tangent * k
+  // Solve the coupled normal and tangential effective mass matrix, then
+  // limit the friction vector to the rubber's Coulomb cone.
+  const det = a * c - cross * cross
+  let j = (c * target - cross * slip) / det
+  let t = (a * slip - cross * target) / det
+  let z = lift / 3.5
+  const friction = Math.hypot(t, z)
+  if (friction > grip * j) {
+    const ratio = grip / friction
+    j = target / (a + cross * t * ratio)
+    t *= j * ratio
+    z *= j * ratio
+  }
+  b.vx += nx * j - ny * t
+  b.vy += ny * j + nx * t
+  b.vz += z
+  b.wx -= 2.5 * ny * z
+  b.wy += 2.5 * nx * z
+  b.wz -= 2.5 * t
+  bat.omega -= k * (arm * j + tangent * t)
+  return closing
 }
 
 // Project onto a rail or a moving tapered bat. A finite-height guard has a
@@ -102,5 +160,6 @@ export function edge(
     uy = w * (b.x - x - nx * R)
   const speed = (ux - b.vx) * nx + (uy - b.vy) * ny
   const e = bounce > 0.7 ? bounce / (1 + 0.00015 * Math.max(0, speed)) : bounce
-  return contact(b, nx, ny, nz, rr - d, e, grip, ux, uy)
+  if (bat) return strike(b, bat, nx, ny, rr - d, e, grip)
+  return contact(b, nx, ny, nz, rr - d, e, grip)
 }

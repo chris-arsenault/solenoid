@@ -1,6 +1,7 @@
 // Millimetres in the inclined deck's frame. Positive y runs downhill, z is
 // normal to the wood. X=288 is the center of play, excluding the shooter.
 export const R = 13.5
+export const ballMass = 0.08 // kg
 export const width = 626,
   length = 1180,
   glass = 138
@@ -19,11 +20,17 @@ export const pops = [
 ]
 export const lanes = [232, 288, 344].map((x) => ({ x, y: 110 }))
 export const inlanes = [109, 467].map((x) => ({ x, y: 876 }))
+export const inserts = [0.14, -0.1, 0.08, -0.13].map((height, i) => ({
+  x: 288 + 81 * (i - 1.5),
+  y: 846 - 14 * (i - 1.5) ** 2,
+  height,
+}))
 export const outlanes = [65, 511].map((x) => ({ x, y: 876 }))
+// Crank radius in mm and peak coil torque in N m at the shaft.
 export const pivots = [
-  { x: 187, y: 1002, side: 1, rest: 26, raised: -36, accel: 1900 },
-  { x: 389, y: 1002, side: -1, rest: 26, raised: -36, accel: 1900 },
-  { x: 500, y: 568, side: -1, rest: 80, raised: 13, accel: 1000 },
+  { x: 187, y: 1002, side: 1, rest: 26, raised: -36, crank: 39, torque: 1.9 },
+  { x: 389, y: 1002, side: -1, rest: 26, raised: -36, crank: 39, torque: 1.9 },
+  { x: 500, y: 568, side: -1, rest: 80, raised: 13, crank: 29, torque: 1.06 },
 ]
 
 type Kind = 'guide' | 'rubber' | 'sling' | 'drop' | 'bank' | 'zinger' | 'gate' | 'shutter'
@@ -75,7 +82,8 @@ rail('gate', 2, 0, [561, 145], [564, 221])
 rail('gate', 2, 1, [204, 70], [372, 70])
 rail('gate', 2, 2, [204, 70], [179, 15])
 guide([115, 465], [67, 300], ...bend([67, 181], [67, 70], [185, 70]), [204, 70], [204, 139])
-guide([461, 465], [509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 70], [372, 139])
+// Give weak plunges a downhill path from the merge into the right lane.
+guide([461, 465], [509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 73], [372, 139])
 for (const x of [260, 316]) guide([x, 70], [x, 139])
 
 // Rubber nest with a single lower exit. Leave a full ball path at the

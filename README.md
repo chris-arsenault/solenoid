@@ -8,28 +8,28 @@ A game has three paid turns and can earn one reserve ball. Restored sectors, pro
 
 | Action | Keyboard | Touch or mouse |
 | --- | --- | --- |
-| Pull the spring | Hold Space or ↓, then release | Hold Launch or drag down the shooter |
+| Pull the spring | Hold both flippers or ↓, then release | Hold both flippers or drag down the shooter |
 | Left / right flippers | ← / →, Shift keys or A / D | Press either side of the table or the cabinet buttons |
-| Switch the right ramp exit | Press Space or ↓ in play | Tap Gate |
-| Fire the Core | Press Space or ↓ | Tap Fire or the captured ball |
+| Choose the right ramp exit | Hold left for lower, right for upper | Hold the same side during the climb |
+| Fire the Core | Press both flippers | Press both sides together |
 | Nudge | ↑, Z for left, X for right | Press Nudge |
 | Pause | P or Escape | Press Pause |
-| New game after game over | Hold Space, then release | Hold Replay, then release |
+| New game after game over | Hold both flippers, then release | Hold both flippers, then release |
 
-Right controls both right flippers. Catch a slow return by holding up the receiving bat. Release to let the ball roll toward the tip, then flip again to shoot. Nudge sparingly. A tilt disables the coils and forfeits the turn bonus. Opening the rules pauses play.
+With a mouse, hold a flipper and add the second mouse button to press both. Right controls both right flippers. Catch a slow return by holding up the receiving bat. Release to let the ball roll toward the tip, then flip again to shoot. Nudge sparingly. A tilt disables the coils and forfeits the turn bonus. Opening the rules pauses play.
 
 ## Opening shots
 
-Before the plunge, flip to move the skill star. Hit its lane for 75,000. The chosen lane also changes the machine, even if you miss the star. These spring ranges work on a clean plunge. A very short pull can roll back to the spring.
+Before the plunge, flip to move the skill star. Hit its lane for 75,000. The chosen lane also changes the machine, even if you miss the star. Use these draw percentages as a guide for a clean plunge. A weak pull can roll back to the spring. Let the rod settle before trying again.
 
 | Power | Destination | Setup |
 | --- | --- | --- |
-| 8–29% | Upper right flipper | Shoot across to Dispatch for Relay |
-| 30–45% | Right lane | Send the next right ramp to the upper flipper |
-| 57–65% | Center lane | Arm the left outlane kickback |
-| 80–100% | Left lane | Add four jet charges |
+| 62–73% | Upper right flipper | Shoot across to Dispatch for Relay |
+| 75–81% | Right lane | Send the next right ramp to the upper flipper |
+| 87–89% | Center lane | Arm the left outlane kickback |
+| 96–100% | Left lane | Add four jet charges |
 
-For a controlled start, pull to about 20%. As the ball rolls almost halfway down the upper flipper, press right. Hold through the shot to Dispatch and catch its kickout on the lower right flipper. Now you can choose when to release for your first ramp shot.
+For a controlled start, pull to about 65%. As the ball rolls almost halfway down the upper flipper, press right. Hold through the shot to Dispatch and catch its kickout on the lower right flipper. Now you can choose when to release for your first ramp shot.
 
 In play, flipping shifts the lit A-M-P letters across the top lanes. Completing the set advances the turn bonus up to 5×. The first ten seconds of a turn protect one drain. Watch the Shoot Again lamp.
 
@@ -46,13 +46,13 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 
 **Relay.** Feed the high right flipper from the left orbit or the right ramp. Flip right as the ball reaches the high bat to shoot across to Dispatch. Dispatch kicks the ball toward the lower right flipper.
 
-**Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. You can switch the gate even as the ball climbs. Once a ball reaches the blade, the gate locks until it passes. The gate stays on LOWER during In Phase. When the Core holds a ball, Space fires it.
+**Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. Hold one flipper as the ball climbs to override the lit route for that crossing. Hold left for LOWER or right for UPPER. Release as the ball enters the fork. The blade locks until the ball clears it. In Phase keeps the gate on LOWER. When the Core holds a ball, press both flippers to fire.
 
 **Grid.** Watch the Core sweep. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
 
 ### Two different multiballs
 
-**In Phase** starts with eight jet charges. Take the flashing right orbit into the top lanes and then shoot Dispatch. You need a spare, so consider taking this shot before your second lock. With two balls in play, complete one ramp to park its ball at the magnet. Get the other ball over the opposite ramp in six seconds. A drain, timeout or same-side shot frees the first ball. Pair twice in one run to earn the reserve. A previously locked ball stays in the rack.
+**In Phase** starts with eight jet charges. Take the flashing right orbit into the top lanes and then shoot Dispatch. You need a spare, so consider taking this shot before your second lock. With two balls in play, shoot one ramp to park its ball at the magnet. A hard shot can carry through the field. Get the other ball over the opposite ramp in six seconds. A drain, timeout or same-side shot frees the first ball. Pair twice in one run to earn the reserve. A previously locked ball stays in the rack.
 
 **Surge** starts when the Core releases the two locks. The left ramp and right orbit pay from the start. Repairs open the additional shots above, even during multiball. Collect one jackpot per side, then shoot the Core and fire at the side you collected last for a triple Super. A hit relights both sides. If multiball ends with a survivor and no jackpot, take a gold shot within ten seconds for Last Chance.
 
@@ -83,7 +83,9 @@ The browser check serves the production build under `/solenoid/` and checks actu
 
 - [Table geometry](src/table.ts) and [elevated tracks](src/ramps.ts) supply both collision and drawing data. Coordinates are millimetres, X right, Y downhill and Z normal to a 6.5° deck. The camera is fixed.
 - [Physics](src/physics.ts) advances one millisecond at a time. [Contact impulses](src/contact.ts) account for spin, surface motion and friction. The flippers accelerate through their stroke. Raised runs use sloping surfaces, guard wires, gravity, speed-sensitive brakes and a physical fork.
-- Flippers are driven surfaces. Their angular velocity and the contact point determine the impulse, and the ball cannot slow the bat. The Core applies a damped pull, then seats and stops a slow ball near its center. The ramp holds brake and latch the ball. The plunger, kickback and ejectors set release velocities. Free shots can miss or roll back.
+- [Flippers](src/flipper.ts) model the rotating inertia of each bat and linkage, coil current, hold torque, return spring and end stops. Impact changes the bat’s angular velocity and the steel’s motion and spin. The [plunger](src/plunger.ts) accelerates a 105 g shaft into an 80 g ball. A weak return can compress the spring again.
+- [Deck contact](src/deck.ts) includes rolling resistance, a shallow bow in the wood and local slopes at four lamp inserts. A ramp magnet pulls on the moving ball as its coil energizes. The ball can escape, get knocked loose or settle and roll away when current decays.
+- These are tuned models. The Core still centers and seats a slow ball, the blade switches between two positions, and the kickback and ejectors set outgoing velocities.
 - [Rules](src/game.ts) receive ball-specific switches. Three balls share the trough, shooter, field, locks and temporary holds. The [playfield](src/render.ts) and [backbox](src/display.ts) show live hardware and scoring state.
 - The [original score](src/audio/induction.vf) runs through the [Voltaflora Rig](src/audio.ts) in the browser. Cabinet impulses and the Rig share the same output.
 - See the [production comparison](docs/production.md), [scaled layout study](docs/layout-study.md), [progression study](docs/progression-study.md), [playtesting results](docs/playtesting.md) and [original cabinet illustrations](ART.md). The studies record the design before physical calibration.

@@ -36,9 +36,14 @@ try {
   await page.waitForSelector('#goal:not(:empty)')
   const prompt = await page.textContent('#goal')
   assert.match(prompt, /PLUNGE/)
-  await page.keyboard.down('Space')
-  await page.waitForFunction(() => document.querySelector('#hint').textContent === '100%')
-  await page.keyboard.up('Space')
+  await page.keyboard.press('Space')
+  assert.equal(await page.textContent('#goal'), prompt)
+  assert.equal(await page.locator('#launch').count(), 0)
+  await page.keyboard.down('ArrowLeft')
+  await page.keyboard.down('ArrowRight')
+  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'POWER 100%')
+  await page.keyboard.up('ArrowLeft')
+  await page.keyboard.up('ArrowRight')
   await page.waitForFunction(
     () => {
       const meter = window.meter
@@ -53,10 +58,6 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#score').textContent) >= 75000, null, {
     timeout: 6000,
   })
-  // Space throws the actual diverter between Launch and Core capture.
-  await page.waitForFunction(() => document.querySelector('#verb').textContent === 'Gate')
-  await page.keyboard.press('Space')
-  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'RIGHT RAMP TO UPPER')
   await page.keyboard.down('ArrowRight')
   await page.keyboard.down('ArrowLeft')
   assert.equal(await page.locator('.banks .active').count(), 2)
@@ -77,20 +78,25 @@ try {
   await page.reload()
   await page.waitForSelector('#goal:not(:empty)')
   assert.equal(await page.textContent('#audio span'), 'Sound off')
-  // Spring travel is meaningful even on touchscreens. A tap can fall short.
-  assert.equal(await page.textContent('#hint'), 'Hold to pull')
-  await page.tap('#launch')
+  const rect = await page.locator('#field').boundingBox()
+  const session = await page.context().newCDPSession(page)
+  const touch = (type, points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+  const point = (x, y, id = 1) => ({ x: rect.x + x * rect.width, y: rect.y + y * rect.height, id })
+  const left = point(0.29, 0.76)
+  const right = point(0.71, 0.74, 2)
+  // A short two-button pull bounces back onto the shaft for a retry.
+  await touch('touchStart', [left])
+  await touch('touchStart', [left, right])
+  await page.waitForFunction(() => document.querySelector('#goal').textContent.startsWith('POWER '))
+  await page.waitForTimeout(325)
+  await touch('touchEnd', [])
   await page.waitForFunction(
     () => document.querySelector('#goal').textContent === 'HOLD LONGER TO LAUNCH',
     null,
     { timeout: 4000 },
   )
-  await page.waitForFunction(() => !document.querySelector('#launch').disabled)
+  await page.waitForFunction(() => document.querySelector('#goal').textContent.startsWith('PLUNGE'))
   assert.equal(Number(await page.textContent('#score')), 0)
-  const rect = await page.locator('#field').boundingBox()
-  const session = await page.context().newCDPSession(page)
-  const touch = (type, points) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points })
-  const point = (x, y, id = 1) => ({ x: rect.x + x * rect.width, y: rect.y + y * rect.height, id })
   await touch('touchStart', [point(0.95, 0.82)])
   await touch('touchMove', [point(0.95, 0.97)])
   await page.waitForFunction(() => document.querySelector('#goal').textContent === 'POWER 100%')
@@ -98,11 +104,6 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('#score').textContent) > 0, null, {
     timeout: 6000,
   })
-  await page.waitForFunction(() => document.querySelector('#verb').textContent === 'Gate')
-  await page.tap('#launch')
-  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'RIGHT RAMP TO UPPER')
-  const left = point(0.29, 0.76)
-  const right = point(0.71, 0.74, 2)
   await touch('touchStart', [left])
   await touch('touchStart', [left, right])
   assert.equal(await page.locator('.banks .active').count(), 2)
@@ -128,7 +129,7 @@ try {
     if (width / height > 9 / 8) assert.ok(field.height > height * 0.98)
     assert.ok((await page.locator('#rules').boundingBox()).height >= 32)
     const clipped = await page.evaluate(() =>
-      ['#field', '.controls', '.stats', '#readout', '#goal', '#rules', '#launch'].filter((selector) => {
+      ['#field', '.controls', '.stats', '#readout', '#goal', '#rules', '.banks'].filter((selector) => {
         const el = document.querySelector(selector)
         const r = el.getBoundingClientRect()
         return (
@@ -150,8 +151,8 @@ try {
   await page.evaluate(() => {
     const end = performance.now()
     for (const type of ['keydown', 'keyup']) {
-      const event = new KeyboardEvent(type, { code: 'Space' })
-      Object.defineProperty(event, 'timeStamp', { value: type === 'keydown' ? end - 580 : end })
+      const event = new KeyboardEvent(type, { code: 'ArrowDown' })
+      Object.defineProperty(event, 'timeStamp', { value: type === 'keydown' ? end - 1232 : end })
       window.dispatchEvent(event)
     }
   })

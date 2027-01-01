@@ -168,8 +168,8 @@ nav button {
   justify-content: space-between;
 }
 .banks {
-  width: 65%;
-  padding-right: 2%;
+  width: 100%;
+  justify-content: space-around;
 }
 .banks button {
   display: grid;
@@ -201,58 +201,16 @@ kbd {
   color: #5df4ff;
   box-shadow: 0 0 10px #23d9ffb0;
 }
-#launch {
-  position: relative;
-  border-radius: 3cqw;
-  width: 32%;
-  height: 20cqw;
-  display: grid;
-  place-content: center;
-  background: linear-gradient(#ff772e, #f73913 55%, #bb1d09);
-  box-shadow:
-    inset 0 0.5cqw 0.4cqw #ffffff8c,
-    inset 0 -0.6cqw 0.7cqw #880b0366,
-    0 0.7cqw #6b1609,
-    0 0.4cqw 0.4cqw 1.1cqw #070a0f,
-    0 0 4cqw #ff4d1f77;
-  color: #fff7d4;
-  text-shadow: 0 1px 3px #660a04;
-  font:
-    900 4.3cqw/1.2 'Orbitron',
-    sans-serif;
-}
-#launch small {
-  font: 700 3.5cqw 'Barlow Condensed';
-  letter-spacing: 0.08em;
-}
-#launch:disabled {
-  background: linear-gradient(#794535, #503528);
-  color: #c5b2a0;
-  box-shadow:
-    inset 0 2px #876352,
-    0 3px #29120b,
-    0 2px 0 4px #070a0f;
-}
-#launch.gate {
-  background: linear-gradient(#16748c, #074b66 55%, #07344e);
-  box-shadow:
-    inset 0 0 0 1px #7cedff,
-    0 3px #020917;
-  text-shadow: 0 1px 2px #010612;
-}
-#launch.armed {
-  background: linear-gradient(#ffe756, #fd8307 49%, #d94800);
-  text-shadow: 0 1px 3px #650500;
-  box-shadow:
-    0 0 3cqw #ff8112,
-    inset 0 -0.8cqw #bd3909;
-}
-#launch.active {
-  transform: translateY(0.5cqw);
-  filter: brightness(1.3);
+#hint {
+  font-size: 5.2cqw;
+  text-align: center;
+  color: #ffbf68;
+  margin-top: 3cqw;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 nav {
-  margin-top: 4.2cqw;
+  margin-top: 2cqw;
   border-top: 1px solid #05090d;
   box-shadow: inset 0 1px #a6cfff24;
 }
@@ -469,7 +427,7 @@ dialog button,
   .banks {
     flex: 1;
     height: 100%;
-    padding-right: 4%;
+    padding-right: 0;
     gap: 2%;
   }
   .banks button {
@@ -482,19 +440,17 @@ dialog button,
     color: white;
     font-size: 4.2cqw;
   }
+  .banks [data-action='right'] {
+    order: 1;
+  }
   .banks button.active {
     background: #18587b;
   }
   kbd {
     display: none;
   }
-  #launch small {
-    font-size: min(3.45cqw, 1.95dvh);
-  }
-  #launch {
-    height: 100%;
-    width: 29%;
-    border-radius: 5px;
+  #hint {
+    display: none;
   }
   nav {
     margin: 0;
@@ -537,16 +493,17 @@ dialog button,
     .banks {
       display: contents;
     }
-    .banks button,
-    #launch {
+    .banks button {
       font-size: 12px;
       width: 100%;
       height: 40px;
       border-radius: 5px;
     }
-    #launch small {
-      font-size: 10px;
-      letter-spacing: 0;
+    .banks button:last-child {
+      grid-column: 1/-1;
+    }
+    #hint {
+      font-size: max(13px, 6cqw);
     }
     .banks button {
       background: #263d55;

@@ -149,10 +149,17 @@ function shadeSurfaceColor(mat: Material3D, worldNormal: Vec3, camera: Camera3D)
 
   switch (mat.kind) {
     case 'chrome':
+    case 'steel':
       ambient = 0.32
       diffuseWeight = 0.58
       shininess = 56
       specStrength = 135
+      break
+    case 'ceramic':
+      ambient = 0.44
+      diffuseWeight = 0.56
+      shininess = 46
+      specStrength = 90
       break
     case 'metal':
       ambient = 0.34
@@ -1178,10 +1185,12 @@ export class Renderer3D {
       depthKey: this.camera.depthKey(wp.x, wp.y, wp.z),
       draw: (ctx) => {
         const [sx, sy] = this.camera.project(wp)
-        // Use Solenoid's ray-traced steel rasterizer for metallic/chrome spheres when available
+        // Use Solenoid's ray-traced steel rasterizer for metallic/chrome/steel spheres when available
         if (
           this._steelDrawer &&
-          (obj.material.kind === 'chrome' || obj.material.kind === 'metal') &&
+          (obj.material.kind === 'chrome' ||
+            obj.material.kind === 'steel' ||
+            obj.material.kind === 'metal') &&
           Math.abs(radius - 13.5) < 0.25
         ) {
           const q = obj.worldRotation

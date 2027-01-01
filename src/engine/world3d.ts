@@ -132,6 +132,8 @@ export function aabbIntersects(a: AABB3D, b: AABB3D, margin = 0): boolean {
 // ─── Materials & Physical Surface Properties ─────────────────────────────────
 
 export type MaterialKind3D =
+  | 'steel'
+  | 'ceramic'
   | 'metal'
   | 'chrome'
   | 'brass'
@@ -155,22 +157,396 @@ export interface Material3D {
   castShadow?: boolean
 }
 
-export interface SurfaceMaterial3D {
+export interface PhysicalMaterialProps3D {
+  /** Low-speed elastic bounce coefficient e0 in [0..0.99] (defaults to `bounce`) */
+  baseRestitution: number
+  /** Impact closing speed v_y (mm/s) above which plastic yield smoothly reduces bounce (~290 mm/s for hardened steel; high for elastomers) */
+  yieldSpeedMmPerS: number
+  /** Viscoelastic rate-damping coefficient α_visc in (s/m)^0.5 for polymer/wood hysteresis */
+  viscoelasticLoss: number
+  /** Static Coulomb friction coefficient μ_s */
+  staticFriction: number
+  /** Kinetic/sliding Coulomb friction coefficient μ_k (<= μ_s, defaults to `grip`) */
+  kineticFriction: number
+  /** Dimensionless rolling resistance coefficient C_rr (= δ_roll / R) */
+  rollingResistance: number
+  /** Normalized surface conformability / softness in (0..1] (0.005 ceramic, 0.008 steel, 0.08 wood, 0.25 plastic, 0.95 rubber) */
+  compliance: number
+  /** Bulk mass density ρ in kg/m³ (derives automatic ball mass when massKg is omitted) */
+  densityKgPerM3: number
+  /** Bulk electrical conductivity σ_e in S/m (governs eddy-current spin braking & gradient Lenz drag) */
+  electricalConductivitySPerM: number
+  /** Initial magnetic susceptibility χ_m = μ_r - 1 (0 for ceramic/polymer/brass/copper, >> 1 for ferromagnetic steel) */
+  magneticSusceptibility: number
+  /** Ferromagnetic saturation polarization J_sat = μ_0 M_sat in Tesla (~2.10 T for hardened steel, 0 for non-ferromagnetic) */
+  saturationPolarizationT: number
+}
+
+export interface SurfaceMaterial3D extends Partial<PhysicalMaterialProps3D> {
   bounce: number
   grip: number
 }
 
-export const DEFAULT_SURFACE_BY_MATERIAL: Record<MaterialKind3D, SurfaceMaterial3D> = {
-  metal: { bounce: 0.24, grip: 0.08 },
-  chrome: { bounce: 0.22, grip: 0.05 },
-  brass: { bounce: 0.26, grip: 0.09 },
-  'copper-coil': { bounce: 0.2, grip: 0.12 },
-  acrylic: { bounce: 0.18, grip: 0.06 },
-  rubber: { bounce: 0.78, grip: 0.62 },
-  plastic: { bounce: 0.34, grip: 0.16 },
-  wood: { bounce: 0.28, grip: 0.18 },
-  emissive: { bounce: 0.3, grip: 0.14 },
-  invisible: { bounce: 0.2, grip: 0.08 },
+export type ResolvedPhysicalMaterial3D = Required<SurfaceMaterial3D>
+
+export const PHYSICAL_MATERIAL_PRESETS: Record<MaterialKind3D, ResolvedPhysicalMaterial3D> = {
+  // Hardened AISI 52100 chrome bearing steel (solid balls, heavy anvils, hardened pins)
+  steel: {
+    bounce: 0.96,
+    grip: 0.14,
+    baseRestitution: 0.96,
+    yieldSpeedMmPerS: 290,
+    viscoelasticLoss: 0.008,
+    staticFriction: 0.18,
+    kineticFriction: 0.14,
+    rollingResistance: 0.00055,
+    compliance: 0.008,
+    densityKgPerM3: 7810,
+    electricalConductivitySPerM: 4.6e6,
+    magneticSusceptibility: 450,
+    saturationPolarizationT: 2.1,
+  },
+  // Silicon-nitride / zirconia glazed ceramic (non-magnetic, non-conducting, lighter & harder than steel)
+  ceramic: {
+    bounce: 0.975,
+    grip: 0.09,
+    baseRestitution: 0.975,
+    yieldSpeedMmPerS: 950,
+    viscoelasticLoss: 0.004,
+    staticFriction: 0.12,
+    kineticFriction: 0.09,
+    rollingResistance: 0.00035,
+    compliance: 0.005,
+    densityKgPerM3: 3250,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Structural post-mounted Stainless 304 sheet-metal guide rails & ball guides (flexural mounting loss)
+  metal: {
+    bounce: 0.26,
+    grip: 0.08,
+    baseRestitution: 0.26,
+    yieldSpeedMmPerS: 1200,
+    viscoelasticLoss: 0.06,
+    staticFriction: 0.11,
+    kineticFriction: 0.08,
+    rollingResistance: 0.0008,
+    compliance: 0.012,
+    densityKgPerM3: 7900,
+    electricalConductivitySPerM: 1.4e6,
+    magneticSusceptibility: 0.05,
+    saturationPolarizationT: 0.02,
+  },
+  // Polished chrome-plated wireforms & spinner blades
+  chrome: {
+    bounce: 0.24,
+    grip: 0.05,
+    baseRestitution: 0.24,
+    yieldSpeedMmPerS: 1400,
+    viscoelasticLoss: 0.05,
+    staticFriction: 0.075,
+    kineticFriction: 0.05,
+    rollingResistance: 0.0006,
+    compliance: 0.009,
+    densityKgPerM3: 7840,
+    electricalConductivitySPerM: 4.2e6,
+    magneticSusceptibility: 220,
+    saturationPolarizationT: 1.75,
+  },
+  // Solid machined C36000 brass posts/bells (non-magnetic, high electrical conductivity)
+  brass: {
+    bounce: 0.3,
+    grip: 0.09,
+    baseRestitution: 0.3,
+    yieldSpeedMmPerS: 800,
+    viscoelasticLoss: 0.04,
+    staticFriction: 0.13,
+    kineticFriction: 0.09,
+    rollingResistance: 0.0009,
+    compliance: 0.016,
+    densityKgPerM3: 8500,
+    electricalConductivitySPerM: 1.55e7,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Wound copper solenoid / anvil assemblies
+  'copper-coil': {
+    bounce: 0.22,
+    grip: 0.12,
+    baseRestitution: 0.22,
+    yieldSpeedMmPerS: 750,
+    viscoelasticLoss: 0.07,
+    staticFriction: 0.16,
+    kineticFriction: 0.12,
+    rollingResistance: 0.0011,
+    compliance: 0.018,
+    densityKgPerM3: 8940,
+    electricalConductivitySPerM: 5.8e7,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Cast PMMA / Lexan polycarbonate clear ramps
+  acrylic: {
+    bounce: 0.22,
+    grip: 0.06,
+    baseRestitution: 0.22,
+    yieldSpeedMmPerS: 3200,
+    viscoelasticLoss: 0.16,
+    staticFriction: 0.085,
+    kineticFriction: 0.06,
+    rollingResistance: 0.0014,
+    compliance: 0.22,
+    densityKgPerM3: 1190,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Natural / silicone pinball elastomer rings & flipper sleeves (Shore 45A-50A)
+  rubber: {
+    bounce: 0.84,
+    grip: 0.64,
+    baseRestitution: 0.84,
+    yieldSpeedMmPerS: 50000,
+    viscoelasticLoss: 0.155,
+    staticFriction: 0.78,
+    kineticFriction: 0.64,
+    rollingResistance: 0.0085,
+    compliance: 0.95,
+    densityKgPerM3: 1140,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Molded ABS / Delrin targets & posts
+  plastic: {
+    bounce: 0.38,
+    grip: 0.16,
+    baseRestitution: 0.38,
+    yieldSpeedMmPerS: 2800,
+    viscoelasticLoss: 0.18,
+    staticFriction: 0.21,
+    kineticFriction: 0.16,
+    rollingResistance: 0.0018,
+    compliance: 0.26,
+    densityKgPerM3: 1180,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  // Clear-coated hard rock maple cabinet playfield
+  wood: {
+    bounce: 0.3,
+    grip: 0.18,
+    baseRestitution: 0.3,
+    yieldSpeedMmPerS: 2200,
+    viscoelasticLoss: 0.14,
+    staticFriction: 0.23,
+    kineticFriction: 0.18,
+    rollingResistance: 0.0019,
+    compliance: 0.085,
+    densityKgPerM3: 710,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  emissive: {
+    bounce: 0.32,
+    grip: 0.14,
+    baseRestitution: 0.32,
+    yieldSpeedMmPerS: 2800,
+    viscoelasticLoss: 0.16,
+    staticFriction: 0.18,
+    kineticFriction: 0.14,
+    rollingResistance: 0.0016,
+    compliance: 0.24,
+    densityKgPerM3: 1180,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+  invisible: {
+    bounce: 0.22,
+    grip: 0.08,
+    baseRestitution: 0.22,
+    yieldSpeedMmPerS: 1400,
+    viscoelasticLoss: 0.06,
+    staticFriction: 0.11,
+    kineticFriction: 0.08,
+    rollingResistance: 0.0008,
+    compliance: 0.012,
+    densityKgPerM3: 7800,
+    electricalConductivitySPerM: 0,
+    magneticSusceptibility: 0,
+    saturationPolarizationT: 0,
+  },
+}
+
+export const DEFAULT_SURFACE_BY_MATERIAL: Record<MaterialKind3D, SurfaceMaterial3D> =
+  PHYSICAL_MATERIAL_PRESETS
+
+export function resolvePhysicalMaterial3D(
+  surface: SurfaceMaterial3D | undefined,
+  fallbackKind: MaterialKind3D = 'metal',
+): ResolvedPhysicalMaterial3D {
+  const preset = PHYSICAL_MATERIAL_PRESETS[fallbackKind] ?? PHYSICAL_MATERIAL_PRESETS.metal
+  if (!surface) return { ...preset }
+  const bounce = surface.bounce ?? surface.baseRestitution ?? preset.bounce
+  const grip = surface.grip ?? surface.kineticFriction ?? preset.grip
+  const kineticFriction = surface.kineticFriction ?? grip
+  const staticFriction =
+    surface.staticFriction ??
+    Math.max(
+      kineticFriction,
+      kineticFriction * (preset.staticFriction / Math.max(1e-4, preset.kineticFriction)),
+    )
+  return {
+    bounce,
+    grip,
+    baseRestitution: surface.baseRestitution ?? bounce,
+    yieldSpeedMmPerS: Math.max(15, surface.yieldSpeedMmPerS ?? preset.yieldSpeedMmPerS),
+    viscoelasticLoss: Math.max(0, surface.viscoelasticLoss ?? preset.viscoelasticLoss),
+    staticFriction,
+    kineticFriction,
+    rollingResistance: Math.max(0, surface.rollingResistance ?? preset.rollingResistance),
+    compliance: clampScalar(surface.compliance ?? preset.compliance, 1e-4, 1),
+    densityKgPerM3: Math.max(50, surface.densityKgPerM3 ?? preset.densityKgPerM3),
+    electricalConductivitySPerM:
+      surface.electricalConductivitySPerM ?? preset.electricalConductivitySPerM,
+    magneticSusceptibility: surface.magneticSusceptibility ?? preset.magneticSusceptibility,
+    saturationPolarizationT: surface.saturationPolarizationT ?? preset.saturationPolarizationT,
+  }
+}
+
+export interface PairwiseContactMaterial3D {
+  /** Effective contact radius R* in mm */
+  effectiveRadiusMm: number
+  /** Combined surface compliance cA + cB */
+  combinedCompliance: number
+  /** Dynamic plastic yield velocity v_y in mm/s */
+  yieldVelocityMmPerS: number
+  /** Baseline elastic restitution e0 of the contacting pair */
+  baseRestitution: number
+  /** Effective viscoelastic dissipation rate in (s/m)^0.5 */
+  viscoelasticLoss: number
+  /** Pairwise static Coulomb friction μ_s */
+  staticFriction: number
+  /** Pairwise kinetic Coulomb friction μ_k */
+  kineticFriction: number
+  /** Pairwise rolling resistance C_rr */
+  rollingResistance: number
+}
+
+const THORNTON_COEFF = Math.sqrt((6 * Math.sqrt(3)) / 5)
+
+/**
+ * Combines two physical materials (sphere A of radius `radiusAMm` against sphere/collider B
+ * of local radius `radiusBMm`, pass `Infinity` for locally planar/convex-large colliders)
+ * directly from their tunable compliance, bounce, yield-speed, and friction parameters.
+ */
+export function combinePairwiseMaterial3D(
+  matA: ResolvedPhysicalMaterial3D,
+  radiusAMm: number,
+  matB: ResolvedPhysicalMaterial3D,
+  radiusBMm = Infinity,
+): PairwiseContactMaterial3D {
+  const cA = Math.max(1e-4, matA.compliance)
+  const cB = Math.max(1e-4, matB.compliance)
+  const combinedCompliance = cA + cB
+  const wA = cA / combinedCompliance
+  const wB = cB / combinedCompliance
+
+  const rA = Math.max(0.5, radiusAMm)
+  const effectiveRadiusMm = Number.isFinite(radiusBMm)
+    ? 1 / (1 / rA + 1 / Math.max(0.5, radiusBMm))
+    : rA
+
+  const yieldVelocityMmPerS = Math.min(matA.yieldSpeedMmPerS, matB.yieldSpeedMmPerS)
+  const baseRestitution = clampScalar(matA.baseRestitution * matB.baseRestitution, 0, 0.99)
+  const viscoelasticLoss = wA * matA.viscoelasticLoss + wB * matB.viscoelasticLoss
+
+  // When one partner is > 4x more conformable (e.g. rubber/wood/plastic against steel),
+  // deformation concentrates in the soft partner; when hardnesses match, harmonic mean preserves low-grip polish.
+  const complianceRatio = Math.max(cA, cB) / Math.min(cA, cB)
+  let kineticFriction: number
+  let staticFriction: number
+  if (complianceRatio > 4) {
+    kineticFriction = wA * matA.kineticFriction + wB * matB.kineticFriction
+    staticFriction = wA * matA.staticFriction + wB * matB.staticFriction
+  } else {
+    const kSum = matA.kineticFriction + matB.kineticFriction
+    kineticFriction = kSum > 1e-6 ? (2 * matA.kineticFriction * matB.kineticFriction) / kSum : 0
+    const sSum = matA.staticFriction + matB.staticFriction
+    staticFriction = sSum > 1e-6 ? (2 * matA.staticFriction * matB.staticFriction) / sSum : 0
+  }
+  staticFriction = Math.max(staticFriction, kineticFriction)
+  const rollingResistance = Math.max(
+    matA.rollingResistance,
+    wA * matA.rollingResistance + wB * matB.rollingResistance,
+  )
+
+  return {
+    effectiveRadiusMm,
+    combinedCompliance,
+    yieldVelocityMmPerS,
+    baseRestitution,
+    viscoelasticLoss,
+    staticFriction,
+    kineticFriction,
+    rollingResistance,
+  }
+}
+
+/**
+ * Evaluates the continuous velocity-dependent normal coefficient of restitution e(v_n):
+ * - C¹-continuous plastic-yield decay above `yieldVelocityMmPerS`
+ * - Continuous viscoelastic rate damping 1 / (1 + α_visc * sqrt(v_n_m_s))
+ * - Smooth C^∞ micro-gravity resting roll-off below ~14 mm/s (zero step cliffs!)
+ */
+export function evaluatePairwiseRestitution3D(
+  pair: PairwiseContactMaterial3D,
+  closingSpeedMmPerS: number,
+): number {
+  if (closingSpeedMmPerS <= 1e-4 || pair.baseRestitution <= 0) return 0
+
+  let e = pair.baseRestitution
+
+  if (closingSpeedMmPerS > pair.yieldVelocityMmPerS) {
+    const r = pair.yieldVelocityMmPerS / closingSpeedMmPerS
+    const r2 = r * r
+    const term1 = Math.sqrt(Math.max(0, 1 - r2 / 6))
+    const denom = r + 2 * Math.sqrt(Math.max(0, 1.2 - 0.2 * r2))
+    const term2 = Math.pow(r / Math.max(1e-9, denom), 0.25)
+    e *= Math.min(1, THORNTON_COEFF * term1 * term2)
+  }
+
+  if (pair.viscoelasticLoss > 0) {
+    const vMetersPerS = closingSpeedMmPerS * 1e-3
+    e /= 1 + pair.viscoelasticLoss * Math.sqrt(vMetersPerS)
+  }
+
+  const u = closingSpeedMmPerS / 14
+  const u2 = u * u
+  const settleSmooth = (u2 * u) / (1 + u2 * u)
+
+  return clampScalar(e * settleSmooth, 0, 0.99)
+}
+
+/**
+ * Computes the effective circular contact-patch radius (in mm) for pivoting/drilling
+ * English spin friction directly from pairwise surface compliance and rolling indentation.
+ */
+export function computeContactPatchRadiusMm3D(
+  pair: PairwiseContactMaterial3D,
+  closingSpeedMmPerS: number,
+  normalSupportForceN = 0,
+): number {
+  const vMps = Math.max(0, closingSpeedMmPerS) * 1e-3
+  const loadMetric = vMps * vMps + 0.015 * Math.max(0, normalSupportForceN)
+  const dynPatchFrac =
+    loadMetric > 1e-8 ? 0.22 * Math.pow(pair.combinedCompliance * loadMetric, 0.2) : 0
+  const contourFrac = Math.max(dynPatchFrac, Math.sqrt(Math.max(0, pair.rollingResistance)))
+  return pair.effectiveRadiusMm * clampScalar(contourFrac, 0, 0.55)
 }
 
 // ─── General 3D Geometric Primitives ─────────────────────────────────────────
@@ -1033,20 +1409,48 @@ function sampleRibbonSurfaceLocal(q: Vec3, geom: RibbonSurfaceGeometry3D): Surfa
       best = slabSample
     }
 
-    // Optional raised 3D side rails/curbs along left and right edges
+    // Optional raised 3D side rails/curbs along left and right edges:
+    // Exact continuous 2D cross-section rounded curb wall SDF in (across, normalCoord)
+    // spanning normalCoord in [0, halfThick + wallH] at across = ±halfW (zero vertical tube ripples!)
     if (wallH > 0) {
-      const hStep = Math.max(wallR * 1.5, 6)
-      const layers = Math.max(1, Math.ceil(wallH / hStep))
-      for (let l = 1; l <= layers; l++) {
-        const h = (wallH * l) / layers
-        const lA = add3(p.leftA, scale3(p.a.up, h))
-        const lB = add3(p.leftB, scale3(p.b.up, h))
-        const rA = add3(p.rightA, scale3(p.a.up, h))
-        const rB = add3(p.rightB, scale3(p.b.up, h))
-        const sL = sampleTaperedCapsuleSegment(q, lA, lB, wallR, wallR)
-        if (sL.signedDistance < best.signedDistance) best = sL
-        const sR = sampleTaperedCapsuleSegment(q, rA, rB, wallR, wallR)
-        if (sR.signedDistance < best.signedDistance) best = sR
+      const topSpineN = halfThick + wallH
+      const clampedSpineN = clampScalar(normalCoord, 0, topSpineN)
+      const dN = normalCoord - clampedSpineN
+
+      for (const sideSign of [-1, 1] as const) {
+        const curbAcross = sideSign * halfW
+        const dA = across - curbAcross
+        let curbSample: SurfaceSample3D
+        if (dLong <= 0) {
+          const distToSpine = Math.hypot(dA, dN)
+          const n =
+            distToSpine > 1e-9
+              ? scale3(add3(scale3(right, dA), scale3(up, dN)), 1 / distToSpine)
+              : scale3(right, -sideSign)
+          const sd = distToSpine - wallR
+          curbSample = {
+            signedDistance: sd,
+            normal: n,
+            closest: sub3(q, scale3(n, sd)),
+          }
+        } else {
+          const spinePt = add3(
+            midCenter,
+            add3(scale3(right, curbAcross), scale3(up, clampedSpineN)),
+          )
+          const diff = sub3(q, spinePt)
+          const distToSpine = len3(diff)
+          const n = distToSpine > 1e-9 ? scale3(diff, 1 / distToSpine) : scale3(right, -sideSign)
+          const sd = distToSpine - wallR
+          curbSample = {
+            signedDistance: sd,
+            normal: n,
+            closest: add3(spinePt, scale3(n, wallR)),
+          }
+        }
+        if (curbSample.signedDistance < best.signedDistance) {
+          best = curbSample
+        }
       }
     }
   }
@@ -1218,9 +1622,7 @@ export class Object3D {
     this.tags = new Set(init.tags ?? [])
     this.geometry = init.geometry ?? { kind: 'empty' }
     this.material = init.material ?? { kind: 'metal', color: '#8ca0b8' }
-    this.surface = init.surface ?? {
-      ...(DEFAULT_SURFACE_BY_MATERIAL[this.material.kind] ?? { bounce: 0.25, grip: 0.1 }),
-    }
+    this.surface = resolvePhysicalMaterial3D(init.surface, this.material.kind)
     this.mobility = init.mobility ?? 'static'
     this.csg = init.csg ?? 'union'
     this.surfaceGroup = init.surfaceGroup ?? 'default'

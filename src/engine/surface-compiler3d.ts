@@ -1006,14 +1006,25 @@ export class CompiledStaticSurface3D {
         const srcA = this._unionSources[allPrims[seam.primAIndex].primarySourceIndex]
         const srcB = this._unionSources[allPrims[seam.primBIndex].primarySourceIndex]
         const dominant = weightB > 0.5 ? srcB : srcA
+        const wA = 1 - weightB
         best = {
           signedDistance: dFillet,
           normal: nFillet,
           closest: sub3(worldPoint, scale3(nFillet, dFillet)),
           sourceObject: dominant,
           surface: {
-            bounce: srcA.surface.bounce * (1 - weightB) + srcB.surface.bounce * weightB,
-            grip: srcA.surface.grip * (1 - weightB) + srcB.surface.grip * weightB,
+            ...dominant.surface,
+            bounce: srcA.surface.bounce * wA + srcB.surface.bounce * weightB,
+            grip: srcA.surface.grip * wA + srcB.surface.grip * weightB,
+            baseRestitution:
+              (srcA.surface.baseRestitution ?? srcA.surface.bounce) * wA +
+              (srcB.surface.baseRestitution ?? srcB.surface.bounce) * weightB,
+            kineticFriction:
+              (srcA.surface.kineticFriction ?? srcA.surface.grip) * wA +
+              (srcB.surface.kineticFriction ?? srcB.surface.grip) * weightB,
+            staticFriction:
+              (srcA.surface.staticFriction ?? srcA.surface.grip) * wA +
+              (srcB.surface.staticFriction ?? srcB.surface.grip) * weightB,
           },
         }
       }
@@ -1054,24 +1065,36 @@ export class CompiledStaticSurface3D {
 
       const negC: number = -sc.signedDistance
       const invNormal = scale3(sc.normal, -1)
-      const diff = Math.abs(unionDist - negC)
 
-      if (rBev > 0.05 && diff < rBev) {
-        const h = (rBev - diff) / rBev
-        const dRim: number = Math.max(unionDist, negC) + 0.25 * rBev * h * h
-        const wCutter = clampScalar(0.5 + (negC - unionDist) / (2 * rBev), 0, 1)
-        const nRim = norm3(
-          add3(scale3(prevBest.normal, 1 - wCutter), scale3(invNormal, wCutter)),
-          prevBest.normal,
-        )
-        best = {
-          signedDistance: dRim,
-          normal: nRim,
-          closest: sub3(worldPoint, scale3(nRim, dRim)),
-          sourceObject: wCutter > 0.5 ? authoringCutter : prevBest.sourceObject,
-          surface: wCutter > 0.5 ? authoringCutter.surface : prevBest.surface,
+      // Exact unit-gradient (|∇d| = 1) Gram-matrix Euclidean circular-arc convex rim chamfer/fillet
+      if (rBev > 0.05) {
+        const uPrime = unionDist + rBev
+        const vPrime = negC + rBev
+        if (uPrime > 0 && vPrime > 0) {
+          const cosAng = dot3(prevBest.normal, invNormal)
+          const sin2 = 1 - cosAng * cosAng
+          if (sin2 > 1e-5) {
+            const a = (uPrime - cosAng * vPrime) / sin2
+            const b = (vPrime - cosAng * uPrime) / sin2
+            if (a > 0 && b > 0) {
+              const L = Math.sqrt(Math.max(0, a * uPrime + b * vPrime))
+              const dRim = L - rBev
+              const nRim =
+                L > 1e-9
+                  ? scale3(add3(scale3(prevBest.normal, a), scale3(invNormal, b)), 1 / L)
+                  : norm3(add3(prevBest.normal, invNormal), prevBest.normal)
+              const wCutter = b / (a + b)
+              best = {
+                signedDistance: dRim,
+                normal: nRim,
+                closest: sub3(worldPoint, scale3(nRim, dRim)),
+                sourceObject: wCutter > 0.5 ? authoringCutter : prevBest.sourceObject,
+                surface: wCutter > 0.5 ? authoringCutter.surface : prevBest.surface,
+              }
+              continue
+            }
+          }
         }
-        continue
       }
 
       if (negC > unionDist) {
@@ -1089,8 +1112,9 @@ export class CompiledStaticSurface3D {
   }
 
   /**
-   * Returns all active contact constraints (up to 2 orthogonal normals, e.g. crisp
-   * 90° vertical wall + flat floor slab simultaneously) for a sphere of `radius`.
+   * Returns all active contact constraints (up to 4 distinct normals, covering
+   * acute <63° V-wedges, 90° wall-floor creases, and 3-plane trihedral corners)
+   * for a sphere of `radius`.
    */
   sampleSphereContacts3D(worldPoint: Vec3, radius: number): CompiledSurfaceSample3D[] {
     const maxFillet = Math.max(
@@ -1103,29 +1127,61 @@ export class CompiledStaticSurface3D {
 
     const contacts: CompiledSurfaceSample3D[] = [primary]
     const cellIdx = this.toRow(worldPoint.y) * this._template.cols + this.toCol(worldPoint.x)
+    const cellBucket = this._template.primCells[cellIdx]
+    const firstGeom = cellBucket[0]?.proxy.geometry
+    const singlePrimitiveCanMultiContact =
+      firstGeom !== undefined &&
+      (firstGeom.kind === 'ribbonSurface' ||
+        firstGeom.kind === 'extrudedPolygon' ||
+        firstGeom.kind === 'tubePath')
     if (
-      this._template.primCells[cellIdx].length <= 1 &&
-      this._template.cutterCells[cellIdx].length === 0
+      cellBucket.length <= 1 &&
+      this._template.cutterCells[cellIdx].length === 0 &&
+      !singlePrimitiveCanMultiContact
     ) {
       return contacts
     }
 
-    const probeShifted = add3(
-      worldPoint,
-      scale3(primary.normal, radius - primary.signedDistance + 1.2),
-    )
-    const secondary = this.sample3D(probeShifted, queryR, false)
-    if (
-      secondary &&
-      secondary.signedDistance < radius &&
-      Math.abs(dot3(primary.normal, secondary.normal)) < 0.45
-    ) {
-      const secDepth = dot3(sub3(worldPoint, secondary.closest), secondary.normal)
-      if (secDepth < radius) {
-        contacts.push({
-          ...secondary,
-          signedDistance: secDepth,
-        })
+    const tryAddProbe = (probePt: Vec3): CompiledSurfaceSample3D | null => {
+      if (contacts.length >= 4) return null
+      const cand = this.sample3D(probePt, queryR, false)
+      if (!cand) return null
+      for (let i = 0; i < contacts.length; i++) {
+        // Reject near-parallel duplicate normals (< ~25.8° separation); allow acute V-wedges & 90° corners
+        if (dot3(contacts[i].normal, cand.normal) >= 0.9) return null
+      }
+      const trueSignedDist = dot3(sub3(worldPoint, cand.closest), cand.normal)
+      if (trueSignedDist >= radius || trueSignedDist < -radius * 1.5) return null
+      const added: CompiledSurfaceSample3D = {
+        ...cand,
+        signedDistance: trueSignedDist,
+      }
+      contacts.push(added)
+      return added
+    }
+
+    const shift0 = Math.max(1.5, radius - primary.signedDistance + 1.4)
+    const c1 = tryAddProbe(add3(worldPoint, scale3(primary.normal, shift0)))
+
+    if (c1) {
+      // Probe along combined outward escape vector to unmask a 3rd plane in trihedral corners
+      const shift1 = Math.max(1.5, radius - c1.signedDistance + 1.4)
+      const combinedProbe = add3(
+        add3(worldPoint, scale3(primary.normal, shift0)),
+        scale3(c1.normal, shift1),
+      )
+      const c2 = tryAddProbe(combinedProbe)
+
+      // Also check orthogonal tangent axis for tight channel / slot side-walls
+      if (contacts.length < 4) {
+        const crossDir = cross3(primary.normal, c1.normal)
+        if (lenSq3(crossDir) > 1e-4) {
+          const ortho = norm3(crossDir)
+          tryAddProbe(add3(combinedProbe, scale3(ortho, radius * 0.45)))
+          if (!c2 && contacts.length < 4) {
+            tryAddProbe(add3(combinedProbe, scale3(ortho, -radius * 0.45)))
+          }
+        }
       }
     }
 

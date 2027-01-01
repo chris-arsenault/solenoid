@@ -330,14 +330,14 @@ describe('pinball-test — decoupled spatial, plunge-dwell, shot-window & reacti
     )
     expect(trappedDwell.dwellQuantiles.p95).toBeGreaterThanOrEqual(14.5)
 
-    // 3. Contiguous shot timing-window profiler from live inlane feeds
+    // 3. Contiguous shot timing-window profiler from live inlane feeds (sweeping full bat roll 60..380 ms)
     const shots = profileShotWindows(() => createProgrammaticTestMachine(), [
       {
         name: 'left bat -> center-right ramp mouth',
         side: 'left',
         prepare: (m) => m.placeBall(168, 822, 165, 80),
         didHit: (m) => m.didHitRightRamp(),
-        delayRangeMs: [60, 320],
+        delayRangeMs: [60, 380],
         stepMs: 3,
       },
       {
@@ -345,7 +345,7 @@ describe('pinball-test — decoupled spatial, plunge-dwell, shot-window & reacti
         side: 'right',
         prepare: (m) => m.placeBall(312, 822, -165, 80),
         didHit: (m) => m.didHitLeftTarget(),
-        delayRangeMs: [60, 320],
+        delayRangeMs: [60, 380],
         stepMs: 3,
       },
     ])

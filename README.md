@@ -1,20 +1,65 @@
 # Solenoid Pinball
 
-A single-player pinball machine set in a hydroelectric station during a lightning storm. Use the backbox for the next objective and the lit inserts to pick a shot. Each game starts with three balls. High score and mute preference stay in the browser.
+A lightning storm has knocked out the power station. Repair Hydro, Relay and Grid, take a gold jackpot in Surge, then use the magnetic Core to bring the city back online.
 
-## Play
+A game has three paid turns and can earn one reserve ball. Restored sectors, progress on unfinished repairs, locked balls and lit protection carry over. The machine keeps your high score and sound preference in this browser.
 
-Hold Space or the Launch button to compress the spring, then release. You can also drag down along the plunger. A full plunge reaches the left skill lane. Try a shorter pull as the flashing lane moves across the top on later balls.
+## Controls
 
-- Use the left and right arrows, Shift keys, A and D, or the two sides of the playfield to flip. Hold a flipper up to cradle a slow return. The flippers also rotate the lit top lanes.
-- Nudge with the up arrow or Z and X. Repeated nudging trips the tilt switch. P or Escape pauses the machine.
-- Drop all four fuses, shoot the magnetic core, climb the right ramp and return to the core. The first lock is credited electronically and the magnet ejects the ball. The second starts three-ball Surge.
-- During Surge, chase the orbit and ramp jackpots in order, then shoot the core for triple the pot. Fuses add 25,000 each. The jackpot sequence repeats until one ball remains.
-- Ten bumper hits light the core for double scoring. Alternate orbit and ramp within six seconds to score combos. Three combos earn an extra ball once per game. Completing the top lanes raises the end-of-ball multiplier up to 5×.
+| Action | Keyboard | Touch or mouse |
+| --- | --- | --- |
+| Pull the spring | Hold Space or ↓, then release | Hold Launch or drag down the shooter |
+| Left / right flippers | ← / →, Shift keys or A / D | Press either side of the table or the cabinet buttons |
+| Fire the Core | Press Space or ↓ | Tap Fire or the captured ball |
+| Nudge | ↑, Z for left, X for right | Press Nudge |
+| Pause | P or Escape | Press Pause |
+| New game after game over | Hold Space, then release | Hold Replay, then release |
+
+Right controls both right flippers. Catch a slow return by holding up the receiving bat. Release to let the ball roll toward the tip, then flip again to shoot. Nudge sparingly. A tilt disables the coils and forfeits the turn bonus. Opening the rules pauses play.
+
+## Opening shots
+
+Before the plunge, flip to move the skill star. Hit its lane for 75,000. The chosen lane also changes the machine, even if you miss the star. These spring ranges work on a clean plunge. A very short pull can roll back to the spring.
+
+| Power | Destination | Setup |
+| --- | --- | --- |
+| 8–29% | Upper right flipper | Shoot across to Dispatch for Relay |
+| 30–45% | Right lane | Send the next right ramp to the upper flipper |
+| 57–65% | Center lane | Arm the left outlane kickback |
+| 80–100% | Left lane | Add four jet charges |
+
+For a controlled start, pull to about 20%. As the ball rolls almost halfway down the upper flipper, press right. Hold through the shot to Dispatch and catch its kickout on the lower right flipper. Now you can choose when to release for your first ramp shot.
+
+In play, flipping shifts the lit A-M-P letters across the top lanes. Completing the set advances the turn bonus up to 5×. The first ten seconds of a turn protect one drain. Watch the Shoot Again lamp.
+
+## Choose your route
+
+| Seal | How to light it | Advantage in Surge |
+| --- | --- | --- |
+| Hydro | Alternate ramps four times. Start on either side. | Right ramp can collect the right jackpot. |
+| Relay | Feed the upper right flipper and flip across to Dispatch twice. A miss into the left bank earns half a delivery. | Left orbit can collect the left jackpot. |
+| Grid | Fire the Core into each side bank, or finish each bank by hitting all four letters. | Dispatch substitutes for one missing jackpot per pair. |
+| Surge | Drop three fuses and put two balls into the open rack. Shoot the Core, then collect a gold jackpot. | With all four seals lit, the next single-ball Core shot starts Black Start. |
+
+**Hydro.** A ramp normally feeds the lower flipper on its own side. Use it to shoot the other ramp. A quick transfer earns a rising combo. After four transfers, cash Peak Load on the right orbit before the value falls. Further transfers buy time and raise the award.
+
+**Relay.** The left orbit feeds the upper bat. A right orbit through the loop sets the right ramp diverter to UPPER. That ramp still counts for Hydro but gives up the regular lower return. Flip right again as the ball reaches the upper bat. Dispatch kicks the ball toward the lower right flipper.
+
+**Grid.** Watch the Core sweep. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
+
+### Two different multiballs
+
+**In Phase** starts with eight jet charges. Take the flashing right orbit into the top lanes and then shoot Dispatch. You need a spare, so consider taking this shot before your second lock. With two balls in play, complete one ramp to park its ball at the magnet. Get the other ball over the opposite ramp in six seconds. A drain, timeout or same-side shot frees the first ball. Pair twice in one run to earn the reserve. A previously locked ball stays in the rack.
+
+**Surge** starts when the Core releases the two locks. The left ramp and right orbit pay from the start. Repairs open the additional shots above, even during multiball. Collect one jackpot per side, then shoot the Core and fire at the side you collected last for a triple Super. A hit relights both sides. If multiball ends with a survivor and no jackpot, take a gold shot within ten seconds for Last Chance.
+
+### Black Start
+
+Shoot the Core with all four seals lit. Ground both side banks. Take the flashing ramp on the side grounded last, or make an upper-flipper delivery to Dispatch. Shoot the Core and fire at the flashing bank opposite the selected ramp. A single ball can finish the job. Losing the turn keeps your place. Restoring the city opens another cycle.
 
 ## Run and verify
 
-Use Node 24 and pnpm 10. On localhost or HTTPS the first game input starts audio.
+Use Node 24 and pnpm 10. Sound starts on the first input on localhost or HTTPS.
 
 ```sh
 corepack enable
@@ -29,12 +74,12 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-The browser check starts a temporary local server for the built game at `/solenoid/` and checks the Voltaflora worklet, scoring, controls and mute persistence. A push to main sends only `dist/` to Frontier Arcana through the reusable publishing workflow.
+The browser check serves the production build under `/solenoid/` and checks actual Voltaflora output, scoring, keyboard, multitouch, pause, mute persistence and layout. The Frontier Arcana workflow publishes only `dist/` on a push to main. Keep resource paths relative and browser storage keys prefixed with `solenoid:`.
 
-## Table and sound
+## Inside the cabinet
 
-`src/table.ts` defines the inclined deck in millimetres. X goes right, Y goes toward the drain, and Z is distance above the deck. The fixed camera projects this geometry onto a canvas. `src/physics.ts` steps every millisecond, resolving spin, surface friction, moving flippers and ball contacts. The ramp uses the same cross sections for collision and drawing. Weak shots can reverse direction, and balls on the return can pass above other balls.
-
-Switch events drive `src/game.ts`. `src/audio/induction.vf` is the original Voltaflora project. Its Rig moves between idle, play, lock, Surge and game-over sections. Ball velocity and accumulated charge open the bass filter, the magnet adds a layer and switches trigger tuned bells. Cabinet impacts use synthesized buffers in the same audio context.
-
-The cabinet illustrations and generation prompts are documented in [ART.md](ART.md).
+- [Table geometry](src/table.ts) and [elevated tracks](src/ramps.ts) supply both collision and drawing data. Coordinates are millimetres, X right, Y downhill and Z normal to a 6.5° deck. The camera is fixed.
+- [Physics](src/physics.ts) advances one millisecond at a time. [Contact impulses](src/contact.ts) account for spin, surface motion and friction. The flippers accelerate through their stroke. Raised runs use sloping surfaces, guard wires, gravity, speed-sensitive brakes and a physical fork.
+- [Rules](src/game.ts) receive ball-specific switches. Three balls share the trough, shooter, field, locks and temporary holds. The [playfield](src/render.ts) and [backbox](src/display.ts) show live hardware and scoring state.
+- The [original score](src/audio/induction.vf) runs through the [Voltaflora Rig](src/audio.ts) in the browser. Cabinet impulses and the Rig share the same output.
+- See the [production comparison](docs/production.md), [scaled layout study](docs/layout-study.md), [progression study](docs/progression-study.md), [playtesting results](docs/playtesting.md) and [original cabinet illustrations](ART.md). The studies record the design before physical calibration.

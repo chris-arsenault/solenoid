@@ -1,19 +1,39 @@
+// Every playfield switch reports the actual ball. Solenoids with no associated
+// ball (for example a flipper firing in air) use -1.
 export type Switch =
   | 'pop'
   | 'sling'
   | 'wall'
   | 'flip'
+  | 'bat'
   | 'launch'
+  | 'entry'
+  | 'upper'
   | 'lane'
-  | 'fuse'
+  | 'drop'
+  | 'bank'
   | 'core'
+  | 'fire'
+  | 'rack'
+  | 'release'
+  | 'dispatch'
+  | 'passage'
   | 'orbit'
+  | 'spill'
   | 'ramp'
+  | 'divert'
+  | 'hold'
+  | 'unhold'
+  | 'gate'
+  | 'kickback'
   | 'zinger'
   | 'inlane'
   | 'outlane'
   | 'drain'
   | 'spinner'
+
+export type Hit = (type: Switch, index: number, strength: number, pan: number, ballId: number) => void
+
 export type Cue =
   | Switch
   | 'lock'
@@ -27,4 +47,11 @@ export type Cue =
   | 'extra'
   | 'power'
   | 'combo'
+  | 'phase'
+  | 'pair'
+  | 'seal'
+  | 'black'
+  | 'victory'
+  | 'super'
+  | 'peak'
 export type Play = (cue: Cue, strength?: number, pan?: number, index?: number) => void

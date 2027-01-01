@@ -7,7 +7,7 @@
     <title>Solenoid Pinball</title>
     <meta
       name="description"
-      content="Knock down fuses, trap steel in the magnetic core and unleash three-ball Surge in a lightning-powered ’90s pinball machine."
+      content="Race the ramps, fire the magnetic Core and lock steel for three-ball Surge to bring a storm-struck city back online."
     />
     <meta property="og:image" content="backglass.webp" />
   </head>
@@ -21,8 +21,12 @@
               <span id="ball">BALL 1/3</span><span id="bonus">BONUS 1X</span
               ><span id="best">HI 000000</span>
             </div>
-            <output id="score" aria-label="Score">00000000</output>
+            <div class="skyline">
+              <canvas id="matrix" width="144" height="26" aria-hidden="true"></canvas>
+              <output id="score" aria-label="Score">00000000</output>
+            </div>
             <div class="status" id="goal"></div>
+            <div class="readout" id="readout"></div>
           </div>
         </div>
         <div class="console">
@@ -57,40 +61,72 @@
       </section>
       <section class="machine" aria-label="Pinball table">
         <canvas
-          width="1120"
-          height="2240"
-          aria-label="Playfield. Tap left or right to flip. Pull back on the shooter to launch."
+          id="field"
+          width="939"
+          height="1770"
+          aria-label="Playfield. Tap left or right to flip. Pull back on the shooter to launch. Tap the Core when it holds a ball to fire."
         ></canvas>
         <div class="covered" hidden><button id="resume">Resume</button></div>
       </section>
     </main>
     <dialog>
-      <h1>How to play</h1>
+      <h1>Keep the lights on</h1>
       <p>
-        Hold <b>Space</b> or <b>Launch</b> to pull the spring. Release to shoot. Aim for the flashing
-        lane at the top for a 75,000 skill shot.
+        A storm knocked out the city grid. Light <b>four seals</b> to bring it back online. Follow the
+        pulsing arrows. Solid lamps show what you’ve earned.
+      </p>
+      <h2>Play the machine</h2>
+      <p>
+        Hold <b>Space</b> or <b>Launch</b> and release, or pull down on the shooter. Flip before
+        launching to move the skill star. Match its lane for <b>75,000</b>. Left charges the jets, middle
+        arms the left outlane kickback, right sends the next right ramp to the upper flipper.
       </p>
       <p>
-        Use <b>← →</b>, either Shift key or tap the two sides of the field to flip. Hold a flipper up to
-        catch a slow ball. Nudge with <b>↑</b> or use <b>Z / X</b> for a sideways bump. Too much shaking
-        tilts the table and costs your bonus.
+        Flip with <b>← →</b>, either Shift key, A / D or the sides of the table. Right operates both
+        right flippers. Hold to cradle a slow ball. Nudge with <b>↑</b> or <b>Z / X</b>. Tilt costs the
+        ball and bonus. Pause with <b>P</b>.
       </p>
-      <h2>Start Surge multiball</h2>
-      <ol>
-        <li>Knock down all four <b>FUSE</b> targets on the left.</li>
-        <li>Shoot the magnetic <b>CORE</b> for your first lock.</li>
-        <li>Climb the right <b>RAMP</b> to light the second lock.</li>
-        <li>Hit the <b>CORE</b> again to put three balls in play.</li>
-      </ol>
+      <h2>Pick a repair</h2>
       <p>
-        Collect jackpots at the <b>orbit</b> and <b>ramp</b> in order. Then hit the <b>core</b> for
-        triple the pot. Drop fuses to raise the stakes.
+        <b>Hydro</b> · Alternate ramps four times. Quick transfers build a combo. Cash Peak Load on the
+        right orbit before its value falls. Another transfer buys time.
       </p>
-      <h2>Build your score</h2>
       <p>
-        Alternate orbit and ramp within six seconds. Three combos earn an extra ball. Ten bumper hits
-        charge the core for 20 seconds of double scoring. Rotate lit lanes with the flippers and complete
-        all three to multiply your end-of-ball bonus.
+        <b>Relay</b> · Shoot the left orbit or a right ramp marked UPPER. Flip right as the ball reaches
+        the upper bat to shoot across to Dispatch. Deliver twice. Near misses on the left bank count
+        half. Try an <b>8–29% plunge</b> for a direct feed. Press right as the ball rolls almost halfway
+        down the upper flipper. Keep holding to catch the return below.
+      </p>
+      <p>
+        <b>Grid</b> · Shoot the Core. Press <b>Space</b> or <b>Fire</b> as it lines up with a side bank.
+        Strike both banks this way, or hit all four targets on each side. Left arms kickback. Right
+        lights UPPER.
+      </p>
+      <h2>Lock two for Surge</h2>
+      <p>
+        Drop three fuses, shoot two balls into the rack and hit the Core. Take a gold jackpot to light
+        the fourth seal. Start with the left ramp and right orbit. Relay adds the left orbit, Hydro the
+        right ramp, and Grid turns Dispatch into a wild card.
+      </p>
+      <p>
+        Collect both sides, then fire the Core into the <b>last side collected</b>
+        for triple the pot. Miss every jackpot and you get ten seconds of Last Chance.
+      </p>
+      <h2>In Phase · two balls</h2>
+      <p>
+        Build eight charges at the jets. Shoot the right orbit into the lanes, then Dispatch while a
+        spare remains. Shoot one ramp to park a ball. Send the other up the opposite ramp within six
+        seconds. Two pairs earn a reserve ball once per game.
+      </p>
+      <h2>Black Start</h2>
+      <p>
+        With all four seals lit, hit the Core. Ground both side banks, then take the flashing ramp or the
+        upper shot to Dispatch. Fire the Core into the last flashing bank to restore power. Keep trying
+        with a single ball.
+      </p>
+      <p>
+        Repairs and parked balls carry over. Rotate the lit AMP lanes with the flippers during play. Each
+        complete set raises your end-of-ball bonus, up to 5×.
       </p>
       <form method="dialog"><button>Back to table</button></form>
     </dialog>

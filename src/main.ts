@@ -1,16 +1,20 @@
 import './style.css'
 import { Game } from './game'
 import { Sound } from './audio'
+import { readout, skyline, celebrate } from './display'
+import { core, width, length } from './table'
 import { createView, flash } from './render'
 
-const canvas = document.querySelector('canvas')!
+const canvas = document.querySelector<HTMLCanvasElement>('#field')!
 const dialog = document.querySelector('dialog')!
 const cover = document.querySelector<HTMLElement>('.covered')!
 const launchButton = document.querySelector<HTMLButtonElement>('#launch')!
 const sound = new Sound()
+let clock = 0
 const game = new Game((cue, strength, pan, index) => {
   flash(cue, index)
-  sound.play(cue, strength, pan)
+  celebrate(cue, clock)
+  sound.play(cue, strength, pan, index)
 })
 
 function read(key: string) {
@@ -30,10 +34,10 @@ function write(key: string, value: number) {
 let best = read('best')
 let muted = !!read('muted')
 let paused = false
-let clock = 0
 let last = performance.now()
 let remainder = 0
 let spring = 0
+let pullStart = 0
 let pulling = false
 let drag: number | null = null
 const held = new Map<string, string>()
@@ -63,19 +67,26 @@ function advance(now: number) {
   const ticks = Math.floor(remainder)
   remainder -= ticks
   clock += ticks
-  if (pulling && drag === null) spring = Math.min(1, spring + ticks / 950)
+  // The player holds a real spring through missed frames. Limit catch-up
+  // for physics, but measure the pull between the actual input timestamps.
+  if (pulling && drag === null) spring = Math.min(1, Math.max(0, now - pullStart) / 950)
   for (let i = 0; i < ticks; i++) game.step(0.001)
 }
-function action(source: string, name: string, down: boolean) {
+function action(source: string, name: string, down: boolean, at = performance.now()) {
   if (paused || dialog.open) return
-  advance(performance.now())
+  advance(at)
   if (down) {
     if (held.has(source)) return
     unlock()
     if (name === 'launch') {
       if (game.gameOver) game.start()
+      if (game.physics.magnet) {
+        game.fire()
+        return
+      }
       if (!game.physics.ready || pulling) return
       pulling = true
+      pullStart = at
       spring = 0
     }
     held.set(source, name)
@@ -130,10 +141,10 @@ window.addEventListener('keydown', (event) => {
   if (name) event.preventDefault()
   if (event.repeat) return
   if (event.code === 'KeyP' || event.code === 'Escape') pause(!paused)
-  else if (name) action(event.code, name, true)
+  else if (name) action(event.code, name, true, event.timeStamp)
 })
 window.addEventListener('keyup', (e) => {
-  if (held.has(e.code)) action(e.code, held.get(e.code)!, false)
+  if (held.has(e.code)) action(e.code, held.get(e.code)!, false, e.timeStamp)
 })
 for (const el of [...controls, canvas]) {
   el.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -142,19 +153,22 @@ for (const el of [...controls, canvas]) {
     e.preventDefault()
     el.setPointerCapture(e.pointerId)
     const x = e.offsetX / el.clientWidth
+    const y = e.offsetY / el.clientHeight
+    const fire = game.physics.magnet && Math.hypot(x * width - core.x, y * length - core.y) < 75
     const name =
-      el.dataset.action ?? (x > 0.89 && game.physics.ready ? 'launch' : x < 0.5 ? 'left' : 'right')
-    action(String(e.pointerId), name, true)
-    if (el === canvas && name === 'launch') drag = e.clientY
+      el.dataset.action ??
+      (fire || (x > 0.89 && game.physics.ready) ? 'launch' : x * width < core.x ? 'left' : 'right')
+    action(String(e.pointerId), name, true, e.timeStamp)
+    if (el === canvas && name === 'launch' && pulling && held.has(String(e.pointerId))) drag = e.clientY
   }
   el.onpointermove = (e) => {
     if (drag !== null && held.get(String(e.pointerId)) === 'launch') {
       spring = Math.min(1, Math.max(0, (e.clientY - drag) / (canvas.clientHeight * 0.11)))
     }
   }
-  el.onlostpointercapture = (e) => {
+  el.onpointerup = el.onlostpointercapture = (e) => {
     const source = String(e.pointerId)
-    if (held.has(source)) action(source, held.get(source)!, false)
+    if (held.has(source)) action(source, held.get(source)!, false, e.timeStamp)
   }
 }
 for (const el of controls)
@@ -185,6 +199,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause(true)
 })
 
+const touch = window.matchMedia('(max-aspect-ratio: 9/10), (pointer: coarse)')
+const mode = { phase: 'IN PHASE', surge: 'SURGE', black: 'BLACK START', victory: 'VICTORY' }
 function display() {
   const p = game.physics
   if (game.gameOver && game.score > best) {
@@ -193,42 +209,59 @@ function display() {
   }
   label('#score', String(game.score).padStart(8, '0'))
   label('#ball', 'BALL ' + game.ball + '/3')
-  label('#bonus', game.stage === 'surge' ? 'SURGE' : 'BONUS ' + game.bonusX + 'X')
-  label('#best', 'HI ' + String(best).padStart(6, '0'))
+  label('#bonus', game.mode === 'single' ? 'BONUS ' + game.bonusX + 'X' : mode[game.mode])
+  const timer = p.magnet
+    ? 'FIRE ' + p.coreTime.toFixed(1)
+    : game.pairTime
+      ? 'PAIR ' + game.pairTime.toFixed(1)
+      : game.lastChance
+        ? 'LAST ' + game.lastChance.toFixed(1)
+        : game.peakTime
+          ? 'PEAK ' + game.peakTime.toFixed(1)
+          : ''
+  label('#best', timer || 'HI ' + String(Math.max(best, game.score)).padStart(6, '0'))
+  const plunge = game.skill >= 0 && p.balls.find((b) => b.route === 'launch')
   label(
     '#goal',
     paused
       ? 'PAUSED'
-      : game.gameOver
-        ? 'GAME OVER'
-        : pulling
-          ? 'POWER ' + Math.round(spring * 100) + '%'
-          : game.message || game.goal,
+      : pulling
+        ? 'POWER ' + Math.round(spring * 100) + '%'
+        : plunge
+          ? plunge.vy > 0
+            ? 'HOLD LONGER TO LAUNCH'
+            : 'WATCH THE LIT LANE'
+          : game.goal,
   )
-  launchButton.disabled = paused || (!p.ready && !game.gameOver)
-  label('#verb', game.gameOver ? 'Replay' : pulling ? 'Release' : 'Launch')
+  const target = ['LEFT   80-100%', 'MIDDLE   57-65%', 'RIGHT   30-45%']
+  label(
+    '#readout',
+    paused ? game.goal : pulling && game.skill >= 0 ? 'STAR  ' + target[game.skill] : readout(game),
+  )
+  skyline(game, clock)
+  launchButton.disabled = paused || (!p.ready && !game.gameOver && !p.magnet)
+  launchButton.classList.toggle('armed', p.magnet && !paused)
+  label('#verb', game.gameOver ? 'Replay' : p.magnet ? 'Fire' : pulling ? 'Release' : 'Launch')
   label(
     '#hint',
-    pulling ? Math.round(spring * 100) + '%' : p.ready || game.gameOver ? 'Hold space' : 'In play',
+    pulling
+      ? Math.round(spring * 100) + '%'
+      : p.magnet
+        ? touch.matches
+          ? 'Tap to fire'
+          : 'Press space'
+        : p.ready || game.gameOver
+          ? touch.matches
+            ? 'Hold to pull'
+            : 'Hold space'
+          : 'In play',
   )
-  const speed = Math.max(0, ...p.balls.map((b) => Math.hypot(b.vx, b.vy, b.vz)))
-  sound.update(
-    game.gameOver
-      ? 'over'
-      : p.ready
-        ? 'idle'
-        : game.stage === 'surge'
-          ? 'surge'
-          : game.stage === 'fuses'
-            ? 'run'
-            : 'lock',
-    game.charge / 10,
-    p.magnet,
-    Math.min(1, speed / 3000),
-  )
+  sound.update(game)
 }
 updateSoundButton()
-const draw = await createView(canvas)
+const view = createView(canvas)
+sound.prepare()
+const draw = await view
 function frame(now: number) {
   advance(now)
   display()

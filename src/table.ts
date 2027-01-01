@@ -1,17 +1,32 @@
-// Dimensions are in mm in the inclined deck's frame. Z is normal to the wood.
+// Millimetres in the inclined deck's frame. Positive y runs downhill, z is
+// normal to the wood. X=288 is the center of play, excluding the shooter.
 export const R = 13.5
-export const shooter = { x: 525, y: 994 }
-export const core = { x: 274, y: 413, r: 29 }
-export const spinner = { x: 77, y: 462 }
-export const pops = [
-  { x: 139, y: 245, r: 28 },
-  { x: 297, y: 254, r: 28 },
-  { x: 205, y: 320, r: 28 },
+export const width = 626,
+  length = 1180,
+  glass = 138
+export const shooter = { x: 592, y: 1054 }
+export const core = { x: 288, y: 460, r: 42 }
+export const dispatch = { x: 52, y: 570 }
+export const spinner = { x: 67, y: 407, x1: 35, y1: 415, x2: 99, y2: 399 }
+export const rack = [
+  { x: 216, y: 353 },
+  { x: 216, y: 395 },
 ]
-export const lanes = [176, 234, 292].map((x) => ({ x, y: 130 }))
-export const inlanes = [78, 436].map((x) => ({ x, y: 816 }))
-export const outlanes = [34, 480].map((x) => ({ x, y: 816 }))
-type Kind = 'guide' | 'rubber' | 'sling' | 'fuse' | 'zinger' | 'gate'
+export const pops = [
+  { x: 228, y: 200, r: 23 },
+  { x: 348, y: 205, r: 23 },
+  { x: 261, y: 271, r: 23 },
+]
+export const lanes = [232, 288, 344].map((x) => ({ x, y: 110 }))
+export const inlanes = [109, 467].map((x) => ({ x, y: 876 }))
+export const outlanes = [65, 511].map((x) => ({ x, y: 876 }))
+export const pivots = [
+  { x: 187, y: 1002, side: 1, rest: 26, raised: -36, accel: 1900 },
+  { x: 389, y: 1002, side: -1, rest: 26, raised: -36, accel: 1900 },
+  { x: 500, y: 568, side: -1, rest: 80, raised: 13, accel: 1000 },
+]
+
+type Kind = 'guide' | 'rubber' | 'sling' | 'drop' | 'bank' | 'zinger' | 'gate' | 'shutter'
 export interface Wall {
   x: number
   y: number
@@ -33,103 +48,82 @@ function rail(kind: Kind, r: number, index: number, ...points: Point[]) {
 function guide(...points: Point[]) {
   rail('guide', 3, 0, ...points)
 }
-// The left orbit and right plunger feed opposite ends of the same rollovers.
-guide(
-  [16, 234],
-  [18, 170],
-  [25, 123],
-  [41, 88],
-  [64, 62],
-  [97, 42],
-  [138, 30],
-  [190, 22],
-  [264, 19],
-  [360, 23],
-  [427, 32],
-  [471, 47],
-  [507, 73],
-  [531, 105],
-  [542, 143],
-  [547, 195],
-  [547, 1060],
-)
-guide(
-  [16, 234],
-  [16, 365],
-  [24, 413],
-  [48, 487],
-  [48, 535],
-  [16, 606],
-  [16, 861],
-  [45, 937],
-  [177, 1056],
-)
-guide([109, 520], [85, 438], [76, 375], [76, 213], [86, 163], [109, 121], [147, 90], [147, 161])
-guide(
-  [321, 161],
-  [321, 90],
-  [373, 68],
-  [410, 95],
-  [449, 116],
-  [485, 159],
-  [498, 218],
-  [498, 861],
-  [469, 937],
-  [337, 1056],
-)
-rail('gate', 2, 0, [147, 90], [110, 42])
-rail('gate', 2, 1, [373, 68], [394, 28])
-guide([205, 90], [205, 161])
-guide([263, 90], [263, 161])
-for (let i = 0; i < 4; i++) {
-  const x = 94 + 32 * i,
-    y = 420 + 16 * i
-  rail('fuse', 5, i, [x, y], [x + 26, y + 13])
+function rubber(...points: Point[]) {
+  rail('rubber', 5, 0, ...points)
 }
-// Close off the back of the ramp's ascent at deck level.
-rail('rubber', 4, 0, [357, 208], [404, 177], [409, 208])
-rail('zinger', 7, 0, [487, 540], [437, 637])
-rail('rubber', 5, 0, [437, 637], [477, 683], [493, 683])
-for (const i of [0, 1]) {
-  const p = (x: number, y: number): Point => [i ? 514 - x : x, y]
-  rail('rubber', 6, i, p(22, 621), p(43, 678), p(21, 695))
-  rail('rubber', 6, i, p(56, 747), p(56, 777))
-  guide(p(56, 777), p(56, 852), p(65, 874), p(88, 905), p(156, 934))
-  rail('sling', 7, i, p(105, 759), p(159, 870))
-  rail('rubber', 7, i, p(159, 870), p(104, 843), p(105, 759))
+function bend([x, y]: Point, [a, b]: Point, [u, v]: Point, steps = 24): Point[] {
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps,
+      q = 1 - t
+    return [q * q * x + 2 * t * q * a + t * t * u, q * q * y + 2 * t * q * b + t * t * v]
+  })
 }
 
-// Centerline samples also define the mesh edges (x ± nx*w/2, y ± ny*w/2).
-export const ramp: { x: number; y: number; z: number; w: number; nx: number; ny: number }[] = []
-function section(x: number, y: number, z: number, w: number, angle: number) {
-  ramp.push({ x, y, z, w, nx: Math.cos(angle), ny: Math.sin(angle) })
+// Two-way raceway. The one-way shooter merge and the spill bridge are
+// separate moving parts. Gate 1 is flush across the top of all three lanes
+// in loop position. Gate 2 stops a plunge bypassing the lanes during spill.
+guide(
+  [68, 503],
+  [45, 470],
+  [12, 313],
+  ...bend([12, 177], [12, 14], [176, 14]),
+  ...bend([400, 14], [544, 14], [561, 145]),
+)
+guide([614, 1085], ...bend([614, 260], [614, 191], [561, 145]))
+guide([564, 1085], [564, 221], [564, 313], [512, 470], [497, 525], [500, 568])
+rail('gate', 2, 0, [561, 145], [564, 221])
+rail('gate', 2, 1, [204, 70], [372, 70])
+rail('gate', 2, 2, [204, 70], [179, 15])
+guide([115, 465], [67, 300], ...bend([67, 181], [67, 70], [185, 70]), [204, 70], [204, 139])
+guide([461, 465], [509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 70], [372, 139])
+for (const x of [260, 316]) guide([x, 70], [x, 139])
+
+// Rubber nest with a single lower exit. Leave a full ball path at the
+// outside of each upper jet, including clearance for the rubber itself.
+rubber(
+  ...bend([204, 139], [148, 172], [163, 252], 10),
+  ...bend([163, 252], [174, 300], [208, 317], 8).slice(1),
+  ...bend([242, 330], [282, 351], [302, 361], 8),
+  [331, 465],
+)
+rubber(
+  ...bend([372, 139], [408, 164], [408, 217], 10),
+  ...bend([408, 285], [406, 315], [387, 349], 7),
+  [391, 465],
+)
+
+// The two physical cups line up behind one bank of three retractable faces.
+// A backing shutter closes the partial gaps between drops.
+guide([185, 465], [187, 455], [187, 330], [246, 330], [246, 460])
+rail('shutter', 3, 0, [187, 435], [246, 435])
+for (let i = 0; i < 3; i++) rail('drop', 4, i, [191 + 20 * i, 455], [201 + 20 * i, 455])
+// The Core rests against a shallow V. Its flanks leave 18.78 mm normal
+// clearance at the seat (13.5 mm ball + 5 mm rubber). A second ball
+// stays on the downhill side of the socket, free to rebound or roll out.
+rubber([core.x - core.r, core.y], [core.x, core.y - core.r / 2], [core.x + core.r, core.y])
+
+// Cross-table scoop, rear of upper flipper, and the live side banks.
+rubber([68, 503], [32, 542], [32, 605], [52, 623], [55, 643])
+rubber([500, 568], [531, 598], [541, 634])
+rail('zinger', 5, 0, [541, 634], [531, 670], [503, 694])
+function bank(index: number, [x, y]: Point, [u, v]: Point) {
+  for (let i = 0; i < 4; i++) {
+    const face = (t: number): Point => [x + (t * (u - x)) / 4, y + (t * (v - y)) / 4]
+    rail('bank', 3, index + i, face(i + 0.04), face(i + 0.96))
+  }
 }
-const slope = Math.atan(23 / 120)
-for (let i = 0; i <= 12; i++) {
-  const t = i / 12
-  section(374 + 23 * t, 553 - 120 * t, 27 * t * t, 74 - 22 * t, slope)
-}
-for (let i = 1; i <= 16; i++) {
-  const t = i / 16
-  section(
-    397 + 15 * t * (1 - t) ** 2 - 14 * t * t * (3 - 2 * t),
-    433 - 225 * t,
-    27 + 97 * t - 48 * t * t,
-    52,
-    slope * (1 - t) - 0.2 * Math.sin(Math.PI * t),
-  )
-}
-for (let i = 1; i <= 24; i++) {
-  const a = (i * Math.PI) / 24
-  section(424 - 41 * Math.cos(a), 208 - 41 * Math.sin(a), 76 - (4 * i) / 24, 52, a)
-}
-for (let i = 1; i <= 32; i++) {
-  const t = i / 32
-  section(
-    465 - 29 * t * t * (3 - 2 * t),
-    208 + 495 * t,
-    72 - 38 * t,
-    52,
-    Math.PI + 0.081 * Math.sin(Math.PI * t),
-  )
+bank(0, [55, 643], [114, 753])
+bank(4, [503, 694], [462, 778])
+export const banks = walls.filter((w) => w.kind === 'bank')
+export const drops = walls.filter((w) => w.kind === 'drop')
+rubber([114, 753], [49, 768], [47, 844])
+rubber([462, 778], [529, 788], [529, 844])
+
+for (const i of [0, 1]) {
+  const p = (x: number, y: number): Point => [i ? 576 - x : x, y]
+  guide(p(47, 844), p(47, 921), p(76, 997), p(208, 1116))
+  rubber(p(87, i ? 833 : 818), p(87, 863))
+  guide(p(87, 863), p(87, 912), p(96, 934), p(119, 965), p(187, 994))
+  rail('sling', 7, i, p(136, 819), p(190, 930))
+  rail('rubber', 7, i, p(190, 930), p(135, 903), p(136, 819))
 }

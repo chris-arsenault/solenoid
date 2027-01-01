@@ -1,152 +1,359 @@
 import { expect, it } from 'vitest'
 import { Physics } from '../src/physics'
-import { R, core, inlanes, ramp } from '../src/table'
+import { R, core, inlanes, shooter, width } from '../src/table'
 
 function machine() {
   const hits: string[] = []
   const p = new Physics((type, i) => hits.push(type + i))
   const add = (x: number, y: number, vx = 0, vy = 0, z = R) => {
-    p.serve()
-    const ball = p.balls.at(-1)!
-    return Object.assign(ball, { x, y, z, vx, vy, waiting: false })
+    expect(p.serve()).toBe(true)
+    return Object.assign(p.balls.at(-1)!, { x, y, z, vx, vy, waiting: false })
   }
   const tick = (ms: number, left = false, right = false) => {
     for (let i = 0; i < ms; i++) p.step(0.001, left, right)
   }
-  return { p, hits, add, tick }
+  const until = (condition: () => boolean) => {
+    for (let i = 0; i < 5000 && !condition(); i++) tick(1)
+    expect(condition()).toBe(true)
+  }
+  const feed = (side: number, ms: number) => {
+    const lane = inlanes[side]
+    const b = add(lane.x, lane.y, 0, 575)
+    tick(ms)
+    tick(78, side === 0, side === 1)
+    return b
+  }
+  return { p, hits, add, tick, until, feed }
 }
 
-it('makes each skill lane attainable through the plunger', () => {
+it('rolls a weak plunge back and offers three distinct skill lanes', () => {
   for (const [power, lane] of [
-    [0, 2],
-    [0.45, 1],
+    [0.36, 2],
+    [0.6, 1],
     [1, 0],
   ]) {
-    const { p, tick, hits } = machine()
+    const { p, hits, tick } = machine()
     p.serve()
+    p.plunge(0.02)
+    tick(3200)
     expect(p.ready).toBe(true)
+    expect(hits).not.toContain('entry0')
     p.plunge(power)
-    tick(2600)
+    tick(3500)
+    expect(hits.filter((h) => h === 'entry0')).toHaveLength(1)
     expect(hits.find((h) => h.startsWith('lane'))).toBe('lane' + lane)
-    expect(p.ready).toBe(false)
+    expect(hits.some((h) => h.startsWith('orbit') || h === 'upper0')).toBe(false)
   }
 })
 
-it('rolls back a weak ramp shot but sends a strong one over the crest to the right inlane', () => {
-  const start = ramp[0]
-  const weak = machine()
-  const b = weak.add(start.x, start.y, 133, -700)
-  weak.tick(150)
-  expect(b.z).toBeGreaterThan(R + 5)
-  weak.tick(550)
-  expect(b.vy).toBeGreaterThan(0)
-  expect(b.y).toBeGreaterThan(start.y)
-  expect(weak.hits).not.toContain('ramp0')
-  const strong = machine()
-  const a = strong.add(start.x, start.y, 456, -2400)
-  strong.tick(270)
-  expect(a.z).toBeGreaterThan(R + 65)
-  expect(strong.hits).toContain('ramp0')
-  strong.tick(800)
-  expect(strong.hits).toContain('inlane1')
-  expect(a.z).toBeLessThan(R + 4)
+it('offers seven distinct physical choices from lower flipper feeds', () => {
+  for (const [side, delay, target] of [
+    [1, 504, 'orbit0'],
+    [1, 493, 'ramp0'],
+    [1, 460, 'drop1'],
+    [0, 455, 'core0'],
+    [0, 464, 'passage0'],
+    [0, 493, 'ramp1'],
+    [0, 504, 'orbit1'],
+  ] as const) {
+    const { feed, tick, hits } = machine()
+    feed(side, delay)
+    tick(1200)
+    expect(hits).toContain(target)
+    if (target === 'orbit0') expect(hits.filter((h) => h === 'spinner0').length).toBeGreaterThan(1)
+  }
 })
 
-it('uses height for clearance and transfers impulse only on contact', () => {
+it('credits the route actually taken by an east shot and rejects an entrance rollback', () => {
+  const spill = machine()
+  spill.p.spillEast = true
+  spill.feed(0, 504)
+  spill.until(() => spill.hits.includes('spill1'))
+  expect(spill.hits).not.toContain('orbit1')
+  expect(spill.hits.some((h) => h.startsWith('lane'))).toBe(true)
+
+  const weak = machine()
+  weak.add(66, 430, -80, -450)
+  weak.tick(1800)
+  expect(weak.hits.some((h) => h.startsWith('orbit'))).toBe(false)
+})
+
+// Time from the real return, including releasing and re-pressing the right
+// button after the west orbit. Verify a window, not just a lucky 1 ms hit.
+it('feeds Dispatch from a soft plunge, west loop and east diverter, then cradles the eject', () => {
+  for (const [route, delay] of [
+    ['upper0', 181],
+    ['orbit0', 41],
+    ['divert1', 133],
+  ] as const) {
+    for (const offset of [-6, 0, 6]) {
+      const { p, feed, hits, tick, until } = machine()
+      if (route === 'upper0') {
+        p.serve()
+        p.plunge(145 / 950)
+      } else {
+        p.divertEast = route === 'divert1'
+        if (p.divertEast) feed(0, 493)
+        else feed(1, 504)
+      }
+      const b = p.balls[0]
+      until(() => hits.includes(route) && b.y >= 470)
+      tick(delay + offset)
+      tick(4200, false, true)
+      expect(hits.indexOf('bat2')).toBeGreaterThan(hits.indexOf(route))
+      expect(hits.indexOf('dispatch0')).toBeGreaterThan(hits.indexOf('bat2'))
+      expect(Math.hypot(b.x - 389, b.y - 1002)).toBeLessThan(33)
+      if (route === 'upper0') expect(hits.some((h) => h.startsWith('orbit'))).toBe(false)
+    }
+  }
+})
+
+it('aims a captured ball at all eight standups and automatically fires toward a bank', () => {
+  const times = [25, 100, 200, 275, 1480, 1420, 1360, 1320]
+  for (const [i, ms] of times.entries()) {
+    const { p, add, tick, hits } = machine()
+    add(core.x, core.y)
+    tick(ms)
+    expect(p.magnet).toBe(true)
+    p.fire()
+    tick(250)
+    expect(hits).toContain('fire1')
+    expect(hits.find((h) => h.startsWith('bank'))).toBe('bank' + i)
+  }
+  const auto = machine()
+  auto.add(core.x, core.y)
+  auto.tick(4800)
+  expect(auto.hits).toContain('fire0')
+  expect(auto.hits).toContain('bank4')
+})
+
+it('keeps an unqualified lock closed even through a gap in the drops', () => {
+  const { p, add, hits, tick } = machine()
+  p.drops = [true, true, false]
+  const b = add(207, 512, 0, -2200)
+  tick(80)
+  expect(b.y).toBeGreaterThan(455)
+  expect(p.locked).toBe(0)
+  expect(hits).not.toContain('rack0')
+})
+
+it('stages two locks, retries a manual serve, and clears both balls before raising the drops', () => {
+  const { p, tick, hits, feed } = machine()
+  p.drops.fill(true)
+  p.rackOpen = true
+  const rear = feed(1, 463)
+  tick(700)
+  const front = feed(1, 464)
+  tick(700)
+  expect([rear.held, rear.slot, front.held, front.slot]).toEqual(['rack', 0, 'rack', 1])
+  expect(p.live).toBe(0)
+  p.rackOpen = false
+  p.serve()
+  expect(p.serve(true)).toBe(false)
+  p.plunge(0.02)
+  tick(3300)
+  expect(p.ready).toBe(true)
+  expect(p.live).toBe(1)
+  p.releaseRack()
+  p.resetDrops()
+  tick(350)
+  expect(front.y).toBeGreaterThan(500)
+  expect(p.locked).toBe(1)
+  expect(p.drops.every(Boolean)).toBe(true)
+  tick(360)
+  expect(hits.filter((h) => h.startsWith('release'))).toEqual(['release1', 'release0'])
+  expect(rear.y).toBeGreaterThan(500)
+  expect(p.locked).toBe(0)
+  expect(p.live).toBe(3)
+  expect(p.shutterOpen).toBe(false)
+  expect(p.drops.some(Boolean)).toBe(false)
+  expect(hits.some((h) => h.startsWith('drop'))).toBe(false)
+})
+
+it('prevents simultaneous arrivals from fighting over one capture socket', () => {
+  const corePair = machine()
+  corePair.add(288, 460)
+  corePair.add(288, 488)
+  corePair.tick(350)
+  expect(corePair.hits.filter((h) => h === 'core0')).toHaveLength(1)
+
+  const scoop = machine()
+  scoop.add(53, 556, 10, -111)
+  scoop.add(50, 583, -10, 111)
+  scoop.tick(1300)
+  expect(scoop.hits).toContain('dispatch0')
+  expect(scoop.p.balls.every((b) => b.x > 80)).toBe(true)
+
+  const lock = machine()
+  lock.p.drops.fill(true)
+  lock.p.rackOpen = true
+  lock.add(216, 405, 0, -2000)
+  lock.add(216, 433, 0, -1800)
+  lock.tick(350)
+  expect(lock.p.locked).toBe(2)
+})
+
+it('seats one of two crossing Core shots and leaves a loaded socket clear of traffic', () => {
+  // Recorded 17 ms before impact, plus its mirror. These two shots used
+  // to pin the nearer ball 4 mm off the seat against the rear bumper.
+  for (const side of [-1, 1]) {
+    const { add, tick, hits, p } = machine()
+    const first = add(core.x - side * 17.64, 565.67, side * 124, -4764)
+    const second = add(core.x + side * 69.59, 518.18, -side * 3671, -3302, 15.35)
+    Object.assign(first, { wx: 156, wy: side * 34, wz: side * 1995 })
+    Object.assign(second, { wx: -490, wy: -side * 385, wz: -side * 1615 })
+    tick(120)
+    expect(p.magnet).toBe(true)
+    expect(first.y).toBeGreaterThan(600)
+    expect(second.held).toBe('core')
+
+    const third = add(core.x + side * 11, 614, 0, -1580)
+    tick(300)
+    expect(third.y).toBeGreaterThan(600)
+    expect([second.x, second.y, second.held]).toEqual([core.x, core.y, 'core'])
+    expect(hits.filter((h) => h === 'core0')).toHaveLength(1)
+  }
+})
+
+it('withdraws the bridge when multiball traffic loses its momentum', () => {
+  const { p, add, hits, tick } = machine()
+  add(219, 54, -4)
+  add(294, 54, -3)
+  tick(80)
+  expect(p.topSpill).toBe(true)
+  expect(p.topStop).toBe(false)
+  tick(370)
+  expect(hits.filter((h) => h.startsWith('lane'))).toHaveLength(2)
+  expect(hits).not.toContain('spill1')
+})
+
+it('lets the Core coil reset after firing into two approaching balls', () => {
+  const { p, add, tick, hits } = machine()
+  const a = (-46 * Math.PI) / 180,
+    dx = Math.sin(a),
+    dy = Math.cos(a)
+  for (const distance of [90, 122.1, 154.2])
+    add(core.x + dx * distance, core.y + dy * distance, -dx * 1945, -dy * 1945)
+  tick(100)
+  p.fire()
+  tick(300)
+  expect(hits).toContain('fire1')
+  expect(p.balls.every((b) => Math.hypot(b.x - core.x, b.y - core.y) > core.r)).toBe(true)
+})
+
+it('clears glancing multiball launches around the slings, high turns, banks and risers', () => {
+  for (const [speed, side, degrees, y] of [
+    [2200, -1, 48, 700],
+    [2200, 1, 48, 700],
+    [2600, -1, -42, 550],
+    [3000, 1, -21, 760],
+    [3000, 1, -24, 790],
+    [3400, -1, -45, 760],
+    [3400, -1, -30, 790],
+    [3400, -1, -18, 550],
+  ]) {
+    const { p, add, tick } = machine()
+    const a = (degrees * Math.PI) / 180,
+      dx = side * Math.cos(a),
+      dy = Math.sin(a)
+    add(288, y, speed * dx, speed * dy)
+    const flying = add(288 + dx * 33, y + dy * 33, 0, 0, R + 8)
+    tick(45)
+    expect(flying.z).toBeGreaterThan(32)
+    tick(1256)
+    p.disabled = true
+    tick(11000)
+    expect(p.live).toBe(0)
+  }
+})
+
+it('keeps a high ball inside the cabinet and out of the central housing', () => {
   const { add, tick } = machine()
-  const deck = add(463, 330)
-  const above = add(463, 330, 0, 300, 79)
-  tick(40)
-  expect(deck.z).toBe(R)
-  expect(above.z - deck.z).toBeGreaterThan(2 * R)
-  expect(deck.vy).toBeLessThan(60)
+  const b = add(390, 620, 2444, 0, 76)
+  tick(130)
+  expect(b.x).toBeLessThan(width - R)
+  expect(b.vx).toBeLessThan(0)
+  const c = add(285, 520, 0, -2000, 75)
+  tick(75)
+  expect(c.vy).toBeGreaterThan(0)
+})
+
+it('deflects a high launch into the west climb without passing under the riser', () => {
+  const { add, p, tick } = machine()
+  add(212.5, 683.8, -1166, -3324.6)
+  const b = add(202.6, 655.5, 132.4, 377.5, 23.3)
+  b.vz = 100
+  let peak = 0,
+    longest = 0
+  for (let i = 0; i < 1200; i++) {
+    const { x, y, z } = b
+    tick(1)
+    peak = Math.max(peak, b.z)
+    longest = Math.max(longest, Math.hypot(x - b.x, y - b.y, z - b.z))
+  }
+  expect(peak).toBeGreaterThan(100)
+  expect(longest).toBeLessThan(5)
+  expect(b.y).toBeGreaterThan(500)
+  p.disabled = true
+  tick(12000)
+  expect(p.live).toBe(0)
+})
+
+it('transfers momentum only between touching spheres', () => {
+  const { add, tick } = machine()
   const moving = add(190, 660, 900)
   const resting = add(230, 660)
+  const above = add(230, 660, 0, 0, 79)
   tick(30)
   expect(resting.vx).toBeGreaterThan(750)
   expect(moving.vx).toBeLessThan(120)
+  expect(above.vx).toBe(0)
 })
 
-// Identical inlane feeds with different button timings. No artificial switch
-// events, aim adjustment or velocity changes once the ball starts moving.
-it('offers direct, distinct flipper shots to the major mechanisms', () => {
-  const feed = (side: number, ms: number) => {
-    const { add, tick, hits } = machine()
-    const lane = inlanes[side]
-    add(lane.x, lane.y, 0, 575)
-    tick(ms)
-    tick(1550, side === 0, side === 1)
-    return hits
-  }
-  expect(feed(0, 363)).toContain('core0')
-  expect(feed(0, 498)).toEqual(expect.arrayContaining(['ramp0', 'inlane1']))
-  expect(feed(1, 511)).toEqual(expect.arrayContaining(['spinner0', 'orbit0', 'lane2']))
-  expect(feed(1, 440)).toEqual(expect.arrayContaining(['zinger0', 'fuse3']))
-  expect(feed(1, 498)).toEqual(expect.arrayContaining(['fuse0', 'fuse1']))
-  expect(feed(1, 489)).toContain('fuse2')
-})
-
-it('cradles a slow return until release', () => {
-  const { p, add, tick } = machine()
-  const b = add(78, 816, 0, 300)
-  tick(5000, true)
-  expect(Math.hypot(b.x - p.flippers[0].x, b.y - p.flippers[0].y)).toBeLessThan(32)
-  tick(3800)
-  expect(p.balls).toHaveLength(0)
-})
-
-it('holds one ball and lets the other balls pass a crowded magnet', () => {
-  const { p, add, tick, hits } = machine()
-  add(265, 401)
-  add(267, 428)
-  add(290, 413)
-  tick(400)
-  expect(p.magnet).toBe(true)
-  expect(hits.filter((h) => h === 'core0')).toHaveLength(1)
-  tick(1200)
-  expect(p.magnet).toBe(false)
-  for (const b of p.balls) expect(Math.hypot(b.x - core.x, b.y - core.y)).toBeGreaterThan(60)
-})
-
-it('drains staggered multiballs after tilt even with partially dropped fuses', () => {
-  for (const power of [0.08, 0.3, 0.56, 0.7, 1]) {
-    const { p, hits } = machine()
-    p.serve()
-    p.plunge(power)
-    for (let t = 0; t < 35000 && p.balls.length; t++) {
-      if (t === 1000 || t === 2500) p.serve(true)
-      if (t === 12000) p.disabled = true
-      p.step(0.001, t % 350 < 90, t % 350 < 90)
-      for (const b of p.balls)
-        if (b.x < 0 || b.x > 560 || b.y < 0 || b.z < 0) throw Error('Ball escaped')
-    }
-    expect(hits.filter((h) => h === 'drain0')).toHaveLength(3)
-    expect(p.balls).toHaveLength(0)
-  }
-})
-
-it('offers a playable first return after a full plunge', () => {
-  for (const [time, shot] of [
-    [3880, 'ramp0'],
-    [3900, 'core0'],
-    [3980, 'fuse3'],
-  ] as const) {
-    const { p, tick, hits } = machine()
-    p.serve()
-    p.plunge(1)
-    tick(time)
-    expect(hits).not.toContain(shot)
-    tick(550, false, true)
-    expect(hits).toContain(shot)
-  }
-})
-
-it('waits for a returning shooter ball to clear the lane before auto-serving', () => {
-  const { p, add, tick, hits } = machine()
-  add(525, 411, 0, 500)
+it('queues only the available stock and cancels pending launches on tilt', () => {
+  const { p, hits, add, tick } = machine()
+  add(shooter.x, 411, 0, 500)
   p.serve(true)
-  tick(400)
+  p.serve(true)
+  expect(p.pending).toBe(2)
+  expect(p.serve()).toBe(false)
+  tick(350)
   expect(hits).not.toContain('launch0')
-  tick(3100)
-  expect(hits.filter((h) => h === 'launch0')).toHaveLength(2)
+  p.disabled = true
+  expect(p.pending).toBe(0)
+  tick(14000)
+  expect(hits.filter((h) => h === 'launch0')).toHaveLength(1)
+  expect(p.live).toBe(0)
+})
+
+it('passively clears the jet nest, partial drops and staggered multiballs on tilt', () => {
+  for (let i = 0; i < 16; i++) {
+    const { p, tick, hits } = machine()
+    p.drops[i % 3] = true
+    p.serve()
+    p.plunge(0.3 + (0.7 * i) / 15)
+    tick(1450 + i * 80)
+    if (i % 4 === 0) {
+      p.serve(true)
+      tick(1000)
+      p.serve(true)
+      tick(1000)
+    }
+    const active = p.balls.length
+    hits.length = 0
+    p.disabled = true
+    tick(20000)
+    expect(p.live).toBe(0)
+    expect(hits.filter((h) => h === 'drain0')).toHaveLength(active)
+  }
+})
+
+it('expends the kickback once on an actual outlane descent', () => {
+  const { add, p, tick, hits } = machine()
+  p.kickback = true
+  const b = add(66, 850, 0, 500)
+  tick(150)
+  expect(b.vy).toBeLessThan(0)
+  expect(p.kickback).toBe(false)
+  expect(hits).toContain('kickback0')
 })

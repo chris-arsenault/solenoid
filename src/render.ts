@@ -1,23 +1,44 @@
 import type { Game } from './game'
 import type { Cue } from './events'
-import { R, core, inlanes, lanes, outlanes, pops, ramp, shooter, spinner, walls } from './table'
+import {
+  R,
+  banks,
+  core,
+  dispatch,
+  drops,
+  inlanes,
+  lanes,
+  outlanes,
+  pops,
+  rack,
+  shooter,
+  spinner,
+  walls,
+  width,
+  length,
+} from './table'
+
+import { ramps, blade, type Section } from './ramps'
 
 // Fixed oblique view, with a millimetre grid shared by artwork and collision surfaces.
-const lift = 0.42
+const lift = 0.45
 const gold = '#ffb21c',
   blue = '#29eeff',
+  green = '#76ff75',
   red = '#ff3119',
   paper = '#fff6d2',
   ink = '#060c17'
 type Paint = string | CanvasGradient
 type Point = [number, number]
+const middle = core.x
 const tau = 2 * Math.PI
+let clock = 0
 const flashes = new Map<string, number>()
 export function flash(cue: Cue, index = 0) {
-  flashes.set(cue + index, performance.now())
+  flashes.set(cue + index, clock)
 }
 function elapsed(cue: Cue, index = 0) {
-  return performance.now() - (flashes.get(cue + index) ?? -10000)
+  return clock - (flashes.get(cue + index) ?? -10000)
 }
 
 let c: CanvasRenderingContext2D
@@ -41,6 +62,16 @@ function line(p: Point[], width: number, color: Paint) {
   c.lineWidth = width
   c.strokeStyle = color
   c.stroke()
+}
+function segment(x: number, y: number, x2: number, y2: number, width: number, color: Paint) {
+  line(
+    [
+      [x, y],
+      [x2, y2],
+    ],
+    width,
+    color,
+  )
 }
 function polygon(p: Point[], color: Paint, width = 0, edge: Paint = ink) {
   path(p)
@@ -114,14 +145,7 @@ function metal(x: number, y: number, size: number) {
 function screw(x: number, y: number, r = 6) {
   circle(x, y + 1, r + 1.5, ink)
   circle(x, y, r, metal(x, y, r))
-  line(
-    [
-      [x - r * 0.54, y + r * 0.5],
-      [x + r * 0.54, y - r * 0.5],
-    ],
-    1.6,
-    ink,
-  )
+  segment(x - r * 0.54, y + r * 0.5, x + r * 0.54, y - r * 0.5, 1.6, ink)
 }
 function lamp(x: number, y: number, r: number, color: string, on = true) {
   circle(x, y, r + 2, '#020810')
@@ -151,429 +175,920 @@ function bolt(x: number, y: number, s: number, color: Paint) {
     )
   })
 }
-function sling(side: number) {
-  const front = walls.find((w) => w.kind === 'sling' && w.index === side)!
-  const back = walls.find((w) => w.kind === 'rubber' && w.x === front.x2 && w.y === front.y2)!
-  const corners: Point[] = [
-    [front.x, front.y - 6],
-    [front.x2, front.y2 - 6],
-    [back.x2, back.y2 - 6],
-  ]
-  const x = (front.x + front.x2 + back.x2) / 3,
-    y = (front.y + front.y2 + back.y2) / 3 - 6
-  polygon(corners, gradient(front.x, y, front.x2, y, '#820b15', '#ff4610', '#ffbd33'), 4, paper)
-  polygon(
-    corners.map(([a, b]) => [x + 0.6 * (a - x), y + 0.6 * (b - y)]),
-    '#291625',
-    2,
-    gold,
+
+// Plastics and silkscreen ---------------------------------------------------
+function chevron(x: number, y: number, a: number, r: number, color: Paint) {
+  at(x, y, a, () =>
+    line(
+      [
+        [-r, r * 0.38],
+        [0, -r * 0.38],
+        [r, r * 0.38],
+      ],
+      r / 2.7,
+      color,
+    ),
   )
-  bolt(x, y + 10, 0.86, gold)
-  for (const [a, b] of corners) screw(a, b, 6)
 }
-function guides() {
-  // A dark side, polished rounded crown, and a narrow specular line.
-  for (const layer of [0, 1, 2, 3, 4])
-    for (const w of walls) {
-      if (w.kind === 'fuse') continue
-      const { x, y, x2, y2, r } = w
-      const steel = w.kind === 'guide' || w.kind === 'gate'
-      const offsets = [3, -1, -6, -7, -8]
-      const p: Point[] = [
-        [x, y + offsets[layer]],
-        [x2, y2 + offsets[layer]],
+function coil(x: number, y: number, width: number, height: number) {
+  plate(x - 3, y - 4, width + 6, height + 8, metal(x, y, width))
+  plate(x - 1, y - 1, width + 2, height + 2, ink)
+  const winding = gradient(
+    x,
+    y,
+    x + width,
+    y,
+    '#661608',
+    '#c6480b',
+    '#ffae42',
+    '#ffe4b6',
+    '#bc420e',
+    '#471107',
+  )
+  for (let i = 0; i < height; i += 3.5) plate(x, y + i, width, 2.9, winding)
+}
+function lane(x: number, y: number, h: number) {
+  for (const f of [-1, 1]) {
+    segment(x + f * 13, y - h, x + f * 13, y + h, 4, ink)
+    segment(x + f * 13, y - h, x + f * 13, y + h, 1.2, paper)
+  }
+  plate(x - 12, y - h, 24, 2 * h, '#001427b5')
+  plate(x - 3, y + 11, 6, 19, ink)
+  segment(x, y + 13, x, y + 26, 2, metal(x, y + 18, 6))
+}
+function deck(plant: HTMLImageElement, storm: HTMLImageElement) {
+  plate(0, 0, width, length, ink)
+  c.drawImage(storm, 0, 0, width, length)
+  c.drawImage(plant, 0, 145, 576, 1050)
+  const shade = c.createLinearGradient(0, 0, 0, length)
+  for (const [height, alpha] of [
+    [0, 0.3],
+    [107, 0.85],
+    [145, 1],
+    [185, 0.47],
+    [390, 0.18],
+    [536, 0.32],
+    [660, 0.09],
+    [810, 0.17],
+    [940, 0.34],
+    [1160, 0.82],
+  ])
+    shade.addColorStop(height / length, 'rgba(0,10,22,' + alpha + ')')
+  plate(0, 0, width, length, shade)
+  for (const side of [0, 1]) {
+    const sx = side ? 576 : 0
+    at(sx, 0, 0, () => {
+      if (side) c.scale(-1, 1)
+      // Burgundy/blue paint and ebonite behind each steel orbit.
+      const run: Point[] = [
+        [83, 474],
+        [41, 303],
+        [41, 171],
+        [47, 139],
+        [61, 105],
+        [87, 74],
+        [126, 51],
+        [180, 42],
+        [288, 42],
       ]
-      line(
-        p,
-        [2 * r + 5, 2 * r + 2, 2 * r, r * 1.45, 1.7][layer],
+      line(run, 44, '#00071369')
+      for (let i = 0; i < 2; i++)
+        line(
+          run.map(([x, y]) => [x - 13 + i * 26, y - 13 + i * 26]),
+          2,
+          side ? '#ed953e8a' : '#4faefdbc',
+        )
+      for (let i = 0; i < 3; i++) {
+        chevron(201 + i * 32, 42 + 1, Math.PI / 2, 9, '#fcfcdd89')
+        chevron(48 + i * 11, 330 + i * 45, -0.22, 9, '#ffffff6e')
+      }
+      // Printed wing under the standups, with lights mounted into the side.
+      polygon(
         [
-          '#00091299',
-          '#0b151f',
-          steel ? '#52667d' : '#610e21',
-          steel ? '#9bb2c5' : '#ef3132',
-          steel ? '#f1feff' : '#ffb38a',
-        ][layer],
-      )
-    }
-  for (const w of walls)
-    if (w.kind === 'rubber' || w.kind === 'zinger') {
-      screw(w.x, w.y - 7)
-      screw(w.x2, w.y2 - 7)
-    }
-  for (const x of [147, 205, 263, 321]) for (const y of [86, 155]) screw(x, y, 4.5)
-  sling(0)
-  sling(1)
-}
-function deck(image: HTMLImageElement) {
-  plate(0, 0, 560, 1120, ink)
-  c.drawImage(image, 3, 0, 510, 1110)
-  plate(
-    0,
-    0,
-    560,
-    1120,
-    gradient(0, 0, 0, 1120, '#00040d9e', '#00123220', '#01051524', '#00122208', '#020510ab'),
-  )
-  // Switch lanes and their striped guides
-  for (const { x, y } of [...lanes, ...inlanes, ...outlanes]) {
-    line(
-      [
-        [x, y - 38],
-        [x, y + 34],
-      ],
-      26,
-      '#081b34a8',
-    )
-    for (const side of [-1, 1])
-      line(
-        [
-          [x + side * 13, y - 44],
-          [x + side * 13, y + 36],
+          [0, 470],
+          [67, 498],
+          [31, 580],
+          [63, 657],
+          [110, 745],
+          [50, 819],
+          [39, 886],
+          [67, 997],
+          [0, 1065],
         ],
-        1.5,
-        '#ecdbad',
+        gradient(0, 610, 115, 610, '#110f29', '#09324d', '#112041'),
+        3,
+        '#725345',
       )
-    line(
-      [
-        [x, y + 14],
-        [x, y + 31],
-      ],
-      4,
-      ink,
-    )
-    line(
-      [
-        [x, y + 14],
-        [x, y + 27],
-      ],
-      1.5,
-      '#d7e4f1',
-    )
+      for (let j = 0; j < 4; j++)
+        line(
+          [
+            [40, 770 + j * 7],
+            [58, 770 + j * 7],
+            [80 + j * 3, 749 + j * 7],
+          ],
+          4,
+          j < 2 ? gold : red,
+        )
+      for (let i = 0; i < 6; i++) segment(9, 833 + i * 12, 28, 833 + i * 12, 6, '#020a14')
+      for (const y of [68, 141, 333, 421, 509, 596, 679, 843, 940, 978])
+        lamp(9, y, 5, side ? gold : blue)
+    })
   }
-  for (const [x, y, a] of [
-    [46, 261, 0],
-    [46, 314, 0],
-    [52, 367, -0.1],
-  ]) {
-    at(x, y, a, () =>
-      line(
-        [
-          [-12, 5],
-          [0, -6],
-          [12, 5],
-        ],
-        5,
-        '#93ddff88',
-      ),
-    )
-  }
-  plate(498, 180, 52, 904, gradient(498, 0, 549, 0, '#000', '#1c2e41', '#324051', '#0a1420', '#000'))
-  for (let i = 0; i < 11; i++)
-    line(
-      [
-        [515, 289 + i * 59],
-        [524, 277 + i * 59],
-        [533, 289 + i * 59],
-      ],
-      4,
-      i < 3 ? paper : '#6793b1',
-    )
-  // Printed score values and inset sockets around the bumper nest.
-  for (const [i, pop] of pops.entries()) {
-    const x = pop.x + (i === 2 ? 0 : -2),
-      y = pop.y + 45
-    print(x, y, '1500', 16, '#fad980', 4)
-  }
-  for (const x of [7, 554])
-    plate(x - 6, 0, 12, 1120, gradient(x - 6, 0, x + 6, 0, '#162022', '#718399', '#0c1521'))
-  // The kicker sits at deck height below the raised return.
+  // The right zinger's hot plastic sits directly below the upper bat.
   polygon(
     [
-      [489, 545],
-      [437, 637],
-      [478, 681],
-      [491, 681],
+      [503, 571],
+      [537, 603],
+      [533, 658],
+      [505, 687],
+      [482, 683],
     ],
-    '#720d13',
+    gradient(528, 585, 512, 682, '#461238', '#b91113', '#f99923'),
     3,
-    gold,
+    ink,
   )
-  bolt(475, 630, 1.2, gold)
-  guides()
-  for (const y of [100, 202, 304, 406, 508, 610, 712, 814, 916]) {
-    lamp(8, y, 5, blue)
-    lamp(554, y, 5, blue)
+  bolt(510, 651, 0.9, paper)
+  for (let i = 0; i < 3; i++) chevron(519, 602 + 11 * i, -0.2, 7, gold)
+  // Full-length shooter channel.
+  plate(
+    565,
+    213,
+    49,
+    967,
+    gradient(565, 0, 614, 0, '#040a15', '#273b4d', '#121826', '#2b4254', '#030c12'),
+  )
+  for (let j = 0; j < 6; j++) {
+    const y = 417 + j * 62
+    chevron(591, y, 0, 10, j < 2 ? paper : '#7eafd0')
+    chevron(591, y + 13, 0, 10, j < 2 ? gold : '#526f8a')
   }
-  const { x, y } = core
-  for (let r = 47; r > 33; r -= 4) {
-    circle(x, y, r, gradient(x - r, y, x + r, y, '#682616', '#ffc848', '#9e341c', '#ffa128', '#4d1406'))
-    circle(x, y, r - 2, '#330f09')
+  plate(615, 0, 11, length, metal(617, 0, 18))
+  for (let i = 0; i < 11; i++) screw(620, 30 + i * 111, 4)
+  for (const { x, y } of [...inlanes, ...outlanes]) lane(x, y, 50)
+  for (const { x, y } of lanes) lane(x, y - 9, 31)
+  // The cradle for each drop target, sockets for the locked steel.
+  plate(
+    188,
+    324,
+    58,
+    135,
+    gradient(185, 0, 246, 0, '#654535', '#081322', '#030916', '#081427', '#725134'),
+  )
+  for (const { x, y } of [...rack, dispatch]) {
+    circle(x, y, 23, ink)
+    circle(x, y - 2, 22, metal(x, y, 21))
+    circle(x, y - 2, 19, '#240f0d')
+    circle(x, y - 2, 18, gold)
+    circle(x, y - 2, 16, '#010711')
+    for (let i = 0; i < 8; i++)
+      circle(x + 10 * Math.cos((i * tau) / 8), y + 10 * Math.sin((i * tau) / 8), 1.7, '#725044')
   }
-  circle(x, y, 34, metal(x, y, 35))
-  circle(x, y, 29, ink)
-  circle(x, y, 26, '#152b42')
-  circle(x, y, 22, '#020713')
-  bolt(x, y, 1.1, gold)
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4
-    screw(x + 40 * Math.cos(a), y + 40 * Math.sin(a), 4)
+  // Insulated collector cables and the motor housing over the Core.
+  for (const i of [0, 1, 2]) {
+    const path: Point[] = [
+      [252 + i * 7, 342 + i * 2],
+      [252 + i * 7, 367],
+      [253 + i * 7, 377],
+      [287, 410],
+    ]
+    line(path, 7, ink)
+    line(path, 4, i === 0 ? red : i === 1 ? gold : blue)
+    line(path, 1.2, '#fafdcba8')
   }
-  // bottom apron and plunger channel
   polygon(
     [
-      [8, 938],
-      [63, 944],
-      [162, 1031],
-      [354, 1031],
-      [447, 944],
-      [498, 936],
-      [498, 1120],
-      [8, 1120],
+      [250, 359],
+      [295, 357],
+      [308, 384],
+      [315, 430],
+      [247, 434],
     ],
-    gradient(0, 946, 0, 1118, '#3b5371', '#07182a', '#15263b', '#031021'),
+    gradient(245, 400, 316, 400, '#090c1a', '#945423', '#201415', '#162334', '#526e7c', '#25110a'),
+    3,
+    ink,
+  )
+  for (const x of [256, 295]) coil(x, 370, 10, 46)
+  circle(280, 382, 25, metal(280, 382, 25))
+  circle(280, 382, 22, ink)
+  circle(280, 382, 19, gradient(280, 360, 280, 399, paper, '#ffd76e', '#b44018'))
+  for (let i = -4; i <= 4; i++) {
+    at(280, 388, i * 0.24, () => segment(0, -16, 0, -20, 2, ink))
+  }
+  screw(256, 360, 4)
+  screw(299, 360, 4)
+  // Dam stenciling behind the jets.
+  for (let i = 0; i < 6; i++) {
+    const x = 175 + i * 44
+    line(
+      [
+        [x, 143],
+        [x + 10, 203],
+        [x + 6, 302],
+      ],
+      5,
+      '#8bdfea35',
+    )
+  }
+  for (const { x, y, r } of pops) {
+    circle(x + 3, y + 6, r + 12, '#00081d88')
+    circle(x, y, r + 7, metal(x, y, r))
+    circle(x, y, r + 5, '#7b1528')
+    circle(x, y, r + 2, '#df4039')
+    circle(x, y, r - 1, '#3f131b')
+  }
+}
+
+function guides() {
+  const fixed = walls.filter(
+    (w) => w.kind === 'guide' || w.kind === 'rubber' || w.kind === 'sling' || w.kind === 'zinger',
+  )
+  for (let i = 0; i < 6; i++)
+    for (const w of fixed) {
+      const { x, y, x2, y2, r } = w
+      const dy = [6, 2, -3, -7, -8, -9][i]
+      const steel = w.kind === 'guide'
+      segment(
+        x,
+        y + dy,
+        x2,
+        y2 + dy,
+        [r * 2 + 5, r * 2 + 3, r * 2 + 2, r * 2, r * 1.35, 1.6][i],
+        [
+          '#00040b88',
+          ink,
+          steel ? '#364050' : '#650721',
+          steel ? '#607a92' : '#cf122a',
+          steel ? '#a2b3cd' : '#ff3934',
+          steel ? '#efffff' : '#ffb174',
+        ][i],
+      )
+    }
+  for (const w of fixed)
+    if (w.kind === 'rubber' || w.kind === 'zinger') {
+      const span = Math.hypot(w.x2 - w.x, w.y2 - w.y)
+      if (span > 26) {
+        screw(w.x, w.y - 8, 5)
+        screw(w.x2, w.y2 - 8, 5)
+      }
+    }
+  for (const x of [204, 260, 316, 372]) for (const y of [62, 131]) screw(x, y, 4.5)
+  for (const x of [87, 489]) {
+    screw(x, 855)
+    screw(x, x === 87 ? 810 : 825)
+  }
+  coil(57, 917, 20, 24)
+  // Chrome hood and one opening on the side of the Dispatch kickout.
+  for (let i = 0; i < 5; i++) {
+    c.beginPath()
+    c.arc(dispatch.x, dispatch.y - i * 2, 23, 1.1, tau - 1.1)
+    c.lineWidth = i === 4 ? 3 : 7
+    c.strokeStyle = [ink, '#343a47', '#745b47', '#b79673', paper][i]
+    c.stroke()
+  }
+  for (const w of walls.filter((w) => w.kind === 'sling')) {
+    const sign = w.index ? -1 : 1
+    at(w.x, w.y - 10, 0, () => {
+      c.scale(sign, 1)
+      const points: Point[] = [
+        [0, 0],
+        [54, 111],
+        [-1, 84],
+      ]
+      polygon(points, gradient(1, 0, 47, 110, '#951638', '#ff531c', '#ffc742', '#d21300'), 5, ink)
+      polygon(points, '#ef282127', 2, paper)
+      polygon(
+        [
+          [5, 21],
+          [43, 99],
+          [5, 80],
+        ],
+        '#1b1e3a',
+        2,
+        gold,
+      )
+      for (let j = 0; j < 3; j++) segment(8 + j * 3, 77, 8 + j * 3, 45 + j * 5, 1.6, '#c54728')
+      bolt(20, 70, 0.98, gold)
+      for (const [x, y] of points) screw(x, y, 6.5)
+    })
+  }
+}
+
+function caps() {
+  for (const { x, y, r } of pops) {
+    circle(x, y - 7, r + 3, '#651215')
+    circle(x, y - 13, r + 5, metal(x, y - 13, r))
+    circle(x, y - 13, r + 2, gradient(x, y - 42, x, y + 12, '#ecffe5', '#ff4526', '#930923', '#f0924b'))
+    circle(x, y - 13, r - 1, paper)
+    circle(x, y - 13, r - 3, '#e02b25')
+    circle(x, y - 13, r - 6, gradient(x, y - 30, x, y + 6, '#ffb842', '#ff301c', '#660012'))
+    for (let k = 0; k < 8; k++) at(x, y - 13, (k * tau) / 8, () => chevron(0, -21, 0, 3.2, '#ffebbf'))
+    bolt(x, y - 13, 1, paper)
+    for (const i of [-1, 1]) screw(x + i * (r - 6), y - 13, 3.5)
+    glow(x, y - 14, 49, red, 0.28)
+  }
+}
+
+function apron() {
+  polygon(
+    [
+      [0, 988],
+      [58, 988],
+      [198, 1105],
+      [378, 1105],
+      [518, 988],
+      [565, 988],
+      [565, 1180],
+      [0, 1180],
+    ],
+    gradient(0, 990, 0, 1180, '#2c405c', '#081120', '#23394a', '#06101e'),
     4,
-    '#9baabd',
+    '#a3b5bd',
   )
   for (const side of [0, 1])
-    at(side ? 514 : 0, 0, 0, () => {
+    at(side ? 576 : 0, 0, 0, () => {
       if (side) c.scale(-1, 1)
       for (let i = 0; i < 4; i++)
         line(
           [
-            [25, 966 + i * 13],
-            [52, 966 + i * 13],
-            [146, 1051 + i * 13],
+            [26, 1012 + i * 13],
+            [52, 1012 + i * 13],
+            [155, 1104 + i * 13],
           ],
-          6,
+          7,
           i === 0 ? paper : i === 1 ? gold : red,
         )
-      for (let i = 0; i < 7; i++)
-        line(
+      for (let i = 0; i < 7; i++) segment(23, 1096 + i * 8, 82, 1096 + i * 8, 4, ink)
+      screw(18, 1164)
+    })
+  at(middle, 1130, 0, () => {
+    c.transform(1, 0, -0.23, 1, 0, 0)
+    print(0, 5, 'SOLENOID', 31, '#bf260d', 6, true)
+    print(0, 0, 'SOLENOID', 31, gradient(0, -15, 0, 15, '#ffffff', '#fee984', '#ff6600'), 0, true)
+  })
+  print(middle, 1163, 'H I G H    V O L T A G E', 13, '#a9d2e4')
+}
+
+// Transparent lifts with a captive crown and open wireform returns. Project
+// every wire and hoop from the cross sections used for contact.
+function wire(p: Section, f: number, h = 0): Point {
+  return [p.x + p.nx * p.w * f, p.y + p.ny * p.w * f - (p.z + h) * lift]
+}
+function strip(sections: Section[], f: number, h = 0) {
+  return sections.map((p) => wire(p, f, h))
+}
+function ribbon(sections: Section[], h = 0): Point[] {
+  return [...strip(sections, -0.5, h), ...strip(sections, 0.5, h).reverse()]
+}
+function riser(p: Section, color: string) {
+  const [x, y] = wire(p, 0)
+  at(x, y, Math.atan2(p.ny, p.nx), () => {
+    const w = p.w / 2
+    segment(-w, 0, w, 0, 6, ink)
+    segment(-w, 0, w, 0, 3, '#a5aeb8')
+    for (const i of [-w, w]) {
+      segment(i, 0, i, -11, 6, ink)
+      segment(i, 0, i, -11, 4, color)
+      segment(i - 1, 0, i - 1, -11, 1.4, paper)
+    }
+  })
+}
+function trackArt() {
+  for (const [side, ramp] of ramps.entries()) {
+    const accent = side ? gold : blue
+    const { magnet, brake } = ramp
+    const liftTrack = [...ramp.lift, ...ramp.fork]
+    const runs = [liftTrack, ramp.return, ramp.upper].filter((r) => r.length)
+    for (const t of runs) {
+      // The return overhangs the switches. Most of its floor is open air.
+      if (t === liftTrack) polygon(ribbon(t, -40), '#00071380')
+      else for (const f of [-0.5, 0.5]) line(strip(t, f, -35), 11, '#03050e66')
+    }
+    const track = side ? ['#831619', '#ff7621', '#ffcb5b'] : ['#0a3057', '#198df2', '#54fdff']
+    const { x } = ramp.lift[15]
+    polygon(
+      ribbon(liftTrack),
+      gradient(
+        x - 30,
+        0,
+        x + 30,
+        0,
+        track[0] + 'cb',
+        track[1] + '8f',
+        track[2] + '98',
+        track[1] + '9e',
+        track[0] + 'cd',
+      ),
+      1,
+      accent,
+    )
+    for (let i = 5; i < 29; i += 7) {
+      const [x, y] = wire(liftTrack[i], 0)
+      chevron(x, y, side ? 0.08 : -0.08, 12, '#ffffff94')
+    }
+    for (const t of runs) {
+      for (const f of [-0.24, 0.24]) {
+        line(strip(t, f), 4, '#040713df')
+        line(strip(t, f, 3), 2.8, '#95a9b9')
+        line(strip(t, f, 5), 1, '#fffdf8')
+      }
+      for (let i = 2; i < t.length; i += t === liftTrack ? 6 : 9)
+        riser(t[i], t === liftTrack ? accent : '#b1bdc7')
+      const highlights = gradient(
+        0,
+        50,
+        6,
+        800,
+        '#bbd7ed',
+        '#fff2d8',
+        '#6586aa',
+        '#c5eaff',
+        '#647fa5',
+        '#d9ffd4',
+        '#91acd3',
+      )
+      for (const f of [-0.5, 0.5]) {
+        const acrylic = t === liftTrack
+        line(strip(t, f), acrylic ? 8 : 6, ink)
+        line(strip(t, f, 4), acrylic ? 6 : 3, acrylic ? track[1] : '#adcced')
+        line(strip(t, f, 18), acrylic ? 8 : 6, ink)
+        line(strip(t, f, 21), acrylic ? 7 : 4.5, acrylic ? track[1] : highlights)
+        line(strip(t, f, 25), 1.6, acrylic ? track[2] : '#f0fdff')
+      }
+    }
+    // Bolted steel entry, ceramic standoffs and copper brake windings.
+    const lip = ramp.lift[0]
+    for (const i of [-1, 1]) {
+      at(lip.x, lip.y, 0, () => {
+        c.scale(i, 1)
+        polygon(
           [
-            [29, 1046 + i * 7],
-            [83, 1046 + i * 7],
+            [24, -58],
+            [37, -46],
+            [41, -5],
+            [34, 4],
+            [28, -19],
           ],
-          4,
+          metal(30, -17, 25),
+          3,
           ink,
         )
-      screw(25, 1102)
-      screw(489, 1102)
-    })
-  at(257, 1066, 0, () => {
-    c.transform(1, 0, -0.23, 1, 0, 0)
-    print(0, 4, 'SOLENOID', 32, '#c62a0d', 6, true)
-    print(0, 0, 'SOLENOID', 32, gradient(0, -15, 0, 15, '#ffffff', '#ffe983', '#ff6600'), 0, true)
-  })
-  print(257, 1098, 'H I G H   V O L T A G E', 14, '#a2cada')
-}
-function rampArt() {
-  const edge = (f: number, h = 0): Point[] =>
-    ramp.map((p) => [p.x + p.nx * p.w * f, p.y + p.ny * p.w * f - (p.z + h) * lift])
-  polygon([...edge(-0.55, -36), ...edge(0.55, -36).reverse()], '#02071191')
-  // Amber-tinted plastic rise, with a clear elevated wireform on the return.
-  polygon(
-    [...edge(-0.5).slice(0, 53), ...edge(0.5).slice(0, 53).reverse()],
-    gradient(352, 0, 481, 0, '#d6441680', '#ffaa3277', '#70160b90', '#ff600bb9', '#ffb23361'),
-    2,
-    '#ff944f',
-  )
-  for (const f of [-0.24, 0.24]) {
-    line(edge(f), 5, '#141c24')
-    line(edge(f, 4), 2.5, '#d9e7f1')
-  }
-  for (let i = 2; i < ramp.length; i += 5) {
-    const p = ramp[i]
-    line(
-      [
-        [p.x - (p.nx * p.w) / 2, p.y - (p.ny * p.w) / 2 - p.z * lift],
-        [p.x + (p.nx * p.w) / 2, p.y + (p.ny * p.w) / 2 - p.z * lift],
-      ],
-      3,
-      '#7a828a',
-    )
-    for (const f of [-0.5, 0.5]) {
-      const x = p.x + p.nx * p.w * f,
-        y = p.y + p.ny * p.w * f - p.z * lift
-      line(
-        [
-          [x, y],
-          [x, y - 11],
-        ],
-        4,
-        '#ffb349',
-      )
-    }
-  }
-  for (const f of [-0.5, 0.5]) {
-    line(edge(f), 7, '#372014')
-    line(edge(f, 8), 6, '#c23e0a')
-    line(edge(f, 19), 7, '#4d2208')
-    line(edge(f, 22), 5, gradient(355, 150, 455, 700, '#ffc534', '#ec4812', '#ff873c', '#f3440a'))
-    line(edge(f, 26), 2, '#fffabf')
-    for (let i = 2; i < ramp.length; i += 10) {
-      const [x, y] = edge(f, 22)[i]
-      lamp(x, y, 4.6, gold)
-    }
-  }
-}
-function popCaps() {
-  for (const { x, y, r } of pops) {
-    circle(x, y + 4, r + 6, '#0009')
-    circle(x, y, r + 6, metal(x, y, r))
-    circle(x, y, r + 3, '#a7bbce')
-    circle(x, y - 5, r + 1, '#620411')
-    circle(x, y - 12, r + 3, metal(x, y - 12, r))
-    circle(
-      x,
-      y - 12,
-      r,
-      gradient(x, y - r - 12, x, y + r - 12, '#ffb552', '#ff3422', '#930923', '#e84125'),
-    )
-    circle(x, y - 12, r - 4, paper)
-    circle(x, y - 12, r - 6, '#dd1917')
-    circle(x, y - 12, r - 10, gradient(x, y - 30, x, y + 6, '#ffb842', '#ff301c', '#8b0015'))
-    bolt(x, y - 12, 1.05, paper)
-    for (const i of [-1, 1]) screw(x + i * 21, y - 12, 3.5)
-    glow(x, y - 14, 49, red, 0.2)
-  }
-}
-function arrow(x: number, y: number, angle: number, text: string, on: boolean, color: string) {
-  at(x, y, angle, () => {
-    const shape: Point[] = [
-      [-20, -3],
-      [0, -35],
-      [20, -3],
-      [10, -6],
-      [10, 8],
-      [-10, 8],
-      [-10, -6],
-    ]
-    polygon(shape, ink, 6, ink)
-    polygon(shape, on ? color : '#18283c', 2, on ? paper : color)
-    if (on) {
-      glow(0, -12, 43, color, 0.67)
-      polygon(
-        [
-          [-7, -10],
-          [0, -24],
-          [7, -10],
-        ],
-        paper,
-      )
-    }
-    print(0, 23, text, 23, on ? paper : '#d9e4eb', 5)
-  })
-}
-function targets(game: Game, time: number) {
-  const p = game.physics
-  const pulse = Math.sin(time * 0.012) > 0.05
-  const jackpot = game.stage === 'surge' ? game.jackpot : null
-  const magnet =
-    game.stage === 'lock' || game.stage === 'core' || jackpot === 'core' || game.charge === 10
-  arrow(269, 509, 0, 'CORE', magnet, blue)
-  arrow(
-    367,
-    593,
-    0.23,
-    'RAMP',
-    game.stage === 'ramp' || jackpot === 'ramp' || game.comboShot === 'ramp',
-    gold,
-  )
-  arrow(84, 569, -0.22, 'ORBIT', jackpot === 'orbit' || game.comboShot === 'orbit', blue)
-  for (const w of walls)
-    if (w.kind === 'fuse') {
-      const down = p.fuses[w.index]
-      at((w.x + w.x2) / 2, (w.y + w.y2) / 2, Math.atan2(w.y2 - w.y, w.x2 - w.x), () => {
-        plate(-15, -9, 30, 18, ink)
-        if (!down) {
-          plate(-15, -27, 30, 29, '#91161a')
-          plate(-14, -28, 28, 25, gradient(0, -28, 0, -5, paper, '#ffbd38', '#ff7f1c'))
-          print(0, -16, 'FUSE'[w.index], 23, ink)
-        }
-        lamp(0, 25, 9, down ? blue : gold, down || pulse || game.stage === 'fuses')
-        if (elapsed('fuse', w.index) < 210) glow(0, 0, 64, gold)
+        polygon(
+          [
+            [28, -43],
+            [35, -37],
+            [37, -17],
+            [31, -20],
+          ],
+          accent,
+          1,
+          ink,
+        )
+        screw(32, -46, 4)
       })
     }
-  at(143, 522, 0.44, () =>
-    print(
-      0,
-      0,
-      jackpot ? '+25K' : game.stage === 'fuses' ? 'FUSES' : 'ONLINE',
-      23,
-      game.stage === 'fuses' ? gold : blue,
-      5,
-    ),
-  )
-  if (game.skill >= 0) {
-    const { x, y } = lanes[game.skill]
-    print(x, y + 49, '75K', 19, gold, 4)
-  }
-  for (const [i, lane] of lanes.entries()) {
-    const skill = i === game.skill
-    lamp(lane.x, lane.y - 12, 15, skill ? gold : blue, skill ? pulse : game.lanes[i])
-    print(lane.x, lane.y - 12, 'AMP'[i], 21, (skill ? pulse : game.lanes[i]) ? ink : paper)
-  }
-  for (const [i, pos] of inlanes.entries()) {
-    lamp(pos.x, pos.y - 3, 9, blue, elapsed('inlane', i) < 350 || game.comboTime > 0)
-    lamp(outlanes[i].x, pos.y - 3, 9, red, elapsed('outlane', i) < 250 || game.save > 0)
-  }
-  for (let i = 0; i < 3; i++) if (elapsed('pop', i) < 155) glow(pops[i].x, pops[i].y - 10, 75, gold, 1)
-  for (let i = 0; i < 2; i++) if (elapsed('sling', i) < 145) glow(i ? 382 : 132, 837, 98, red)
-  if (elapsed('zinger') < 220) glow(458, 585, 88, gold)
-  const spin = elapsed('spinner')
-  at(spinner.x, spinner.y - 9, -0.26, () => {
-    line(
-      [
-        [-31, 0],
-        [28, 0],
-      ],
-      4,
-      paper,
-    )
-    c.scale(1, spin < 750 ? Math.cos(spin * 0.041) : 1)
-    plate(-21, -10, 42, 20, '#de1f0d')
-    print(0, 0, 'SPIN', 17, paper)
-  })
-  if (jackpot || game.power > 0 || elapsed('jackpot') < 1200) {
-    for (let i = 0; i < 9; i++) {
-      const intensity = 0.42 + 0.34 * Math.cos(i - time * 0.01)
-      for (const x of [8, 554]) glow(x, 100 + i * 102, 60, jackpot ? red : gold, intensity)
+    line([wire(lip, -0.5), wire(lip, 0.5)], 6, ink)
+    line([wire(lip, -0.5, 2), wire(lip, 0.5, 2)], 3, '#f4e9ba')
+    for (const i of [-0.5, 0.5]) {
+      const [x, y] = wire(lip, i)
+      screw(x, y - 8, 7)
+      for (let k = 7; k < 58; k += 12) {
+        const [x, y] = wire(liftTrack[k], i, 23)
+        lamp(x, y, 4.6, accent)
+      }
+      const [bx, by] = wire(brake, i, 9)
+      coil(bx - 4, by - 8, 8, 16)
+      const [mx, my] = wire(magnet, i, 10)
+      coil(mx - 4, my - 29, 8, 31)
     }
   }
-  for (let i = 0; i < 10; i++) {
-    const angle = (i - 4.5) * 0.231
-    lamp(257 + 125 * Math.sin(angle), 697 + 122 * Math.cos(angle), 9, gold, i < game.charge)
+}
+function hoops() {
+  for (const r of ramps) {
+    for (const track of [r.lift, r.return, r.upper]) {
+      for (let i = track === r.lift ? 16 : 6; i < track.length; i += track === r.lift ? 10 : 19) {
+        const p = track[i]
+        if (track === r.return && p.y > 660) continue
+        const bridge: Point[] = [
+          wire(p, -0.5, 22),
+          wire(p, -0.41, 38),
+          wire(p, 0.41, 38),
+          wire(p, 0.5, 22),
+        ]
+        line(bridge, 4.5, '#090d19')
+        line(bridge, 2.3, '#d9ecff')
+      }
+    }
   }
-  print(
-    257,
-    849,
-    game.power > 0 ? '2X  ' + Math.ceil(game.power) + 's' : 'CHARGE',
-    21,
-    game.power > 0 ? gold : paper,
-    5,
+}
+function trackLights(game: Game, time: number) {
+  const p = game.physics
+  for (const [i, r] of ramps.entries()) {
+    const color = i ? gold : blue
+    const active =
+      elapsed('ramp', i) < 1100 ||
+      game.jackpotLit('ramp', i) ||
+      (game.mode === 'phase' && p.holdSide !== i)
+    for (let k = 1; k < r.lift.length; k += 4) {
+      if (active && (k + Math.floor(time / 18)) % 20 < 5) {
+        const [x, y] = wire(r.lift[k], 0.46, 20)
+        glow(x, y, 21, color, 0.87)
+      }
+    }
+    const [x, y] = wire(r.magnet, 0, 10)
+    const held = p.holdSide === i
+    if (held || (game.mode === 'phase' && p.holdSide < 0)) glow(x, y, 52, blue, 0.65)
+    if (held || elapsed('unhold', i) < 240) glow(x, y, 34, paper, 0.46)
+    if (game.mode === 'phase') {
+      for (let j = 0; j < 6; j++) lamp(x - 15 + j * 6, y + 26, 3, green, held && game.pairTime > j)
+    }
+    if (held) print(x, y - 42, game.pairTime.toFixed(1), 20, paper, 5)
+  }
+  if (p.spillEast || game.peakTime > 0) print(481, 426, p.spillEast ? 'JETS' : 'PEAK', 19, gold, 5)
+  if (p.divertEast) print(424, 426, 'UPPER', 18, paper, 5)
+  const gate = blade(p.upperRoute).map((t) => [t.x, t.y - (t.z + 16) * lift] as Point)
+  line(gate, 9, ink)
+  line(gate, 6, p.upperRoute ? blue : gold)
+  line(gate, 2, paper)
+  screw(...gate[0], 7)
+  for (const [k, t] of [ramps[1].return, ramps[1].upper].entries()) {
+    const [x, y] = wire(t[5], 0, 9)
+    const routed = Boolean(k) === p.upperRoute
+    chevron(x, y, Math.PI + 0.12, 10, routed ? paper : '#3c474f')
+    if (routed) glow(x, y, 19, k ? blue : gold, 0.62)
+  }
+}
+
+function gateArt(game: Game) {
+  const p = game.physics
+  for (const w of walls) {
+    if (w.kind !== 'gate' && w.kind !== 'shutter') continue
+    if (
+      w.kind === 'shutter'
+        ? p.shutterOpen
+        : w.index === 0
+          ? p.balls.some((b) => b.route === 'launch')
+          : w.index === 1
+            ? p.topSpill
+            : !p.topStop
+    )
+      continue
+    const path: Point[] = [
+      [w.x, w.y - 8],
+      [w.x2, w.y2 - 8],
+    ]
+    line(path, 8, ink)
+    line(path, 5, gold)
+    line(path, 1.5, paper)
+    c.setLineDash([4, 9])
+    line(path, 5, ink)
+    c.setLineDash([])
+    screw(...path[0], 4)
+    screw(...path[1], 4)
+  }
+  at(spinner.x, spinner.y - 10, Math.atan2(spinner.y2 - spinner.y1, spinner.x2 - spinner.x1), () => {
+    segment(-33, 0, 33, 0, 6, ink)
+    segment(-33, 0, 33, 0, 3, paper)
+    c.scale(1, Math.abs(Math.cos(p.spinnerAngle)))
+    plate(-23, -13, 46, 26, ink)
+    plate(-21, -11, 42, 22, '#df301c')
+    print(0, -1, 'SPIN', 18, paper)
+  })
+}
+
+// The arrow identifies the entrance. Gold disks are separate jackpot lamps.
+function arrow(x: number, y: number, a: number, text: string, color: string, on: boolean) {
+  at(x, y, a, () => {
+    const tip: Point[] = [
+      [-18, 7],
+      [0, -20],
+      [18, 7],
+      [9, 5],
+      [8, 12],
+      [-8, 12],
+      [-9, 5],
+    ]
+    polygon(tip, ink, 7, ink)
+    polygon(tip, on ? color : '#112236', 2, on ? paper : color)
+    if (on) {
+      glow(0, -2, 35, color, 0.38 + 0.29 * Math.cos(clock * 0.009))
+      chevron(0, -5, 0, 7, paper)
+    }
+    print(0, 26, text, 21, on ? paper : '#dbe9ef', 5)
+  })
+}
+function jackpotLamp(x: number, y: number, live: boolean) {
+  lamp(x, y, 12, gold, live)
+  print(x, y - 1, 'JP', 16, live ? ink : '#96743f')
+}
+function star(x: number, y: number, r: number) {
+  polygon(
+    Array.from({ length: 10 }, (_, i) => [
+      x + r * (i % 2 ? 0.54 : 1) * Math.sin((tau * i) / 10),
+      y - r * (i % 2 ? 0.54 : 1) * Math.cos((tau * i) / 10),
+    ]),
+    gold,
+    3,
+    ink,
   )
-  if (game.save > 0 || game.extra || game.comboShot || jackpot) {
-    const label = jackpot
-      ? game.pot / 1000 + 'K'
-      : game.save > 0
-        ? 'SAVE ' + Math.ceil(game.save)
-        : game.comboShot
-          ? 'COMBO ' + Math.ceil(game.comboTime)
-          : 'EXTRA'
-    print(257, 889, label, 23, gold, 6)
+  glow(x, y, 2.2 * r, gold, 0.74)
+}
+
+function shotFan(game: Game, pulse: boolean, time: number) {
+  const p = game.physics
+  const black = game.mode === 'black'
+  const live = !game.tilted && !game.gameOver
+  const regular = live && game.mode === 'single' && !game.lastChance && !game.blackReady
+  const charged = game.phaseReady || game.relayTime > 0
+  const superSide = Math.max(game.superSide, game.strikeSide)
+  const coreLit = game.blackReady || superSide >= 0 || (regular && p.locked === 2)
+  for (let i = 0; i < 2; i++) {
+    const d = i ? 1 : -1
+    const orbit = game.jackpotLit('orbit', i)
+    const ramp = game.jackpotLit('ramp', i)
+    const alternate =
+      game.mode === 'phase'
+        ? i !== p.holdSide
+        : regular && (game.hydroNext === -1 || game.hydroNext === i)
+    const spin = black && game.spinSide === i && game.strikeSide < 0
+    const routed = i ? game.peakTime > 0 || p.spillEast : charged || (game.relay > 0 && !game.seals[1])
+    arrow(middle + 193 * d, 483, d * 0.31, 'ORBIT', orbit ? gold : blue, live && (orbit || routed))
+    arrow(
+      middle + 131 * d,
+      486,
+      d * 0.2,
+      'RAMP',
+      ramp || i ? gold : blue,
+      live && (ramp || alternate || spin || (i === 1 && p.divertEast)),
+    )
+    jackpotLamp(middle + 172 * d, 534, orbit)
+    jackpotLamp(middle + 108 * d, 534, ramp)
   }
-  if (game.stage === 'ramp' || game.stage === 'core') {
-    print(267, 553, 'LOCK 1', 18, gold, 4)
+  arrow(220, 486, -0.09, 'LOCK', green, p.rackOpen)
+  arrow(354, 486, 0.09, 'JETS', blue, regular && game.charge < 8)
+  if (p.magnet) print(middle, 549, 'FIRE  ' + p.coreTime.toFixed(1), 22, paper, 6)
+  else arrow(288, 523, 0, 'CORE', coreLit ? gold : red, live && (coreLit || (regular && !game.seals[2])))
+  if (superSide >= 0) print(middle, 583, black ? 'RESTORE' : 'SUPER', 23, gold, 6)
+
+  // A swept return, including the instantaneous feed direction for Relay.
+  const dispatchGold = game.jackpotLit('dispatch')
+  const scoop = dispatchGold || charged || (black && game.spinSide >= 0 && game.strikeSide < 0)
+  at(87, 567, -Math.PI / 2, () => {
+    chevron(0, 0, 0, 14, scoop && pulse ? paper : blue)
+    if (scoop) glow(0, 0, 37, gold, 0.68)
+  })
+  print(148, 565, 'DISPATCH', 21, paper, 6)
+  jackpotLamp(80, 600, dispatchGold)
+  if (dispatchGold) print(109, 599, game.jackpots[0] ? 'R' : 'L', 19, gold, 4)
+  if (!dispatchGold) {
+    lamp(109, 600, 12, green, game.phaseReady)
+    print(109, 599, '2', 18, game.phaseReady ? ink : '#93b892')
   }
-  if (magnet || p.magnet) {
-    glow(core.x, core.y, 78, blue, p.magnet ? 0.9 : 0.3)
-    for (let i = 0; i < 6; i++)
-      circle(
-        core.x + 32 * Math.cos((i * tau) / 6 + time * 0.004),
-        core.y + 32 * Math.sin((i * tau) / 6 + time * 0.004),
-        3,
-        blue,
+  for (const side of [0, 1]) {
+    const offset = side ? 1 : -1
+    const color = side ? gold : blue
+    at(middle + offset * 120, 608, -offset * 0.16, () => {
+      plate(-46, -15, 92, 30, ink, 14)
+      plate(-44, -13, 88, 26, color + '45', 12)
+      for (let i = 0; i < 4; i++) lamp(-31.5 + i * 21, 0, 8, color, (side ? game.relay : game.hydro) > i)
+      print(0, 24, side ? 'RELAY' : 'HYDRO', 18, color, 5)
+    })
+  }
+  if (game.relayTime) {
+    for (let i = 0; i < 9; i++) {
+      const x = 375 - 30 * i,
+        y = 566 + 10 * Math.sin(i / 3)
+      chevron(x, y, -Math.PI / 2, 7, paper)
+      if ((i - Math.floor(time / 55)) % 9 === 0) glow(x, y, 29, blue)
+    }
+  }
+
+  for (const [i, { x, y }] of lanes.entries()) {
+    lamp(x, y - 11, 15, blue, game.lanes[i])
+    print(x, y - 12, 'AMP'[i], 22, game.lanes[i] ? ink : paper)
+    if (i === game.skill) {
+      star(x, y + 24, 14)
+      print(x, 37, '75K', 23, gold, 5)
+      if (pulse) glow(x, y + 24, 31, gold)
+    }
+  }
+  const charge = p.spillEast || game.dispatchReady
+  for (let j = 0; j < 8; j++)
+    lamp(276 + j * 14, 312 + 24 * Math.sin((Math.PI * j) / 7), 6, blue, j < game.charge)
+  print(333, 306, charge ? 'FULL' : 'CHARGE', 18, charge ? blue : paper, 5)
+  // Two independent lock sockets stay visible across all turns.
+  for (const [i, { x, y }] of rack.entries()) {
+    const occupied = p.balls.some((b) => b.held === 'rack' && b.slot === i)
+    lamp(x + 21, y - 3, 5, green, occupied || (p.rackOpen && pulse))
+    if (!occupied) print(x, y - 3, String(i + 1), 21, p.rackOpen ? green : '#8696ab')
+  }
+  for (const w of drops) {
+    const x = (w.x + w.x2) / 2,
+      y = w.y
+    const down = p.drops[w.index]
+    plate(x - 9, y - 10, 18, 16, ink)
+    if (!down) {
+      plate(x - 10, y - 30, 20, 33, '#781522')
+      plate(x - 9, y - 30, 18, 27, gradient(0, y - 30, 0, y - 3, paper, gold, '#ff752c'))
+      bolt(x, y - 17, 0.65, ink)
+    }
+    if (elapsed('drop', w.index) < 250) glow(x, y - 4, 54, gold)
+  }
+  if (!p.drops.every(Boolean)) print(216, 413, 'FUSES', 17, gold, 5)
+}
+// Calibrated sight marks from the 2.15 m/s coil, including the slight
+// downhill deflection before contact. Only a real switch hit can score.
+function aimSide(game: Game) {
+  if (!game.physics.magnet) return -1
+  const degrees = (game.physics.coreAngle * 180) / Math.PI
+  const side = degrees <= -31.5 ? 0 : degrees >= 29.2 ? 1 : -1
+  const target = game.calledBank
+  return target === -1 || side === target ? side : -1
+}
+function bankLights(game: Game, pulse: boolean) {
+  const p = game.physics
+  const aimed = p.magnet ? game.calledBank : Math.max(game.superSide, game.strikeSide)
+  const black = game.mode === 'black'
+  const sight = aimSide(game)
+  for (const [i, w] of banks.entries()) {
+    const side = i >> 2,
+      d = side ? 1 : -1
+    const lit = black ? game.ground[side] : game.targets[i]
+    const called = aimed === side || (black && !game.ground[side])
+    const inSight = sight === side
+    const x = (w.x + w.x2) / 2,
+      y = (w.y + w.y2) / 2 - 5
+    at(x, y, Math.atan2(w.y2 - w.y, w.x2 - w.x) - Math.PI / 2, () => {
+      const depth = side ? 44 : 32
+      c.scale(-d, 1)
+      plate(-10, -11, 26, 22, ink)
+      plate(-8, -10, 18, 20, '#731018')
+      plate(6, -10, 8, 20, gradient(5, 0, 13, 0, paper, called ? gold : '#fe6642', red))
+      line(
+        [
+          [12, -5],
+          [depth, 0],
+          [12, 5],
+        ],
+        2,
+        called ? gold : '#bf7866',
       )
+      lamp(depth, 0, 10, called ? gold : green, lit || inSight || (called && pulse))
+      if (side) c.scale(-1, 1)
+      print(-d * depth, -1, 'GRID'[i % 4], 16, lit || inSight || (called && pulse) ? ink : paper)
+    })
+    if (elapsed('bank', i) < 170 || inSight) glow(x, y, 44, inSight ? gold : red, 0.7)
+  }
+  for (const i of [0, 1]) {
+    const x = middle + (i ? 1 : -1) * 102
+    const on = black ? game.ground[i] : game.transformers[i]
+    lamp(x, 745, 16, green, on)
+    bolt(x, 745, 0.75, on ? ink : paper)
+    if (aimed === i && pulse) glow(x, 745, 46, gold)
+  }
+}
+function turret(game: Game, time: number, ring: HTMLImageElement) {
+  const { x, y, r } = core
+  const p = game.physics
+  const captured = p.magnet
+  const active = captured || elapsed('fire') < 155
+  const angle = active ? p.coreAngle : 0
+  at(280, 388, angle, () => segment(0, 0, 0, -17, 3, ink))
+  screw(280, 388, 4)
+
+  at(x, y - 8, 0, () => {
+    circle(2, 11, r + 4, '#000811bd')
+    circle(0, 6, r + 3, metal(0, 0, r))
+    circle(0, 0, r + 3, ink)
+    c.save()
+    c.beginPath()
+    c.arc(0, 0, r, 0, tau)
+    c.clip()
+    c.drawImage(ring, -r - 2, -r - 2, r * 2 + 4, r * 2 + 4)
+    c.restore()
+    if (active) {
+      glow(0, 0, 56, blue, 0.5)
+      for (let j = 0; j < 4; j++) {
+        const a = time * 0.006 + (j * tau) / 4
+        circle(19 * Math.cos(a), 19 * Math.sin(a), 3, paper)
+      }
+    } else bolt(0, 0, 1, gold)
+    at(0, 0, -angle, () => {
+      if (!active) return
+      segment(0, 23, 0, 55, 18, ink)
+      segment(0, 23, 0, 55, 14, metal(0, 30, 11))
+      coil(-9, 28, 18, 17)
+      plate(-11, 48, 22, 7, paper)
+      const sight = aimSide(game) >= 0
+      c.setLineDash([9, 10])
+      c.beginPath()
+      c.moveTo(0, 60)
+      c.quadraticCurveTo(0, 180, -Math.sin(angle) * 12, 300)
+      c.lineWidth = 5
+      c.strokeStyle = ink
+      c.stroke()
+      c.lineWidth = 3
+      c.strokeStyle = sight ? paper : gold
+      c.stroke()
+      glow(0, 56, 32, sight ? green : red)
+    })
+  })
+}
+
+function progress(game: Game, time: number, pulse: boolean) {
+  const p = game.physics
+  const seals = ['HYDRO', 'RELAY', 'GRID', 'SURGE']
+  const final = game.mode === 'black'
+  for (let i = 0; i < 4; i++) {
+    const x = middle + 81 * (i - 1.5),
+      y = 846 - 14 * (i - 1.5) ** 2
+    const color = [blue, gold, green, red][i]
+    const on = game.seals[i]
+    at(x, y, -(i - 1.5) * 0.21, () => {
+      // Die-cut inserts with metal edging and raised candy-colored facets.
+      const shape: Point[] = [
+        [-39, -8],
+        [-26, -22],
+        [26, -22],
+        [39, -8],
+        [33, 15],
+        [0, 23],
+        [-33, 15],
+      ]
+      polygon(shape, ink, 8, ink)
+      polygon(
+        shape,
+        on ? color : gradient(0, -24, 0, 26, '#586575', '#081525', '#0d152a'),
+        3,
+        metal(0, 0, 19),
+      )
+      polygon(shape, on ? '#ffffff30' : color + '24', 1.5, color)
+      if (on) glow(0, 0, 56, color, 0.45)
+      print(0, -1, seals[i], 22, on ? ink : paper, on ? 0 : 3)
+      line(
+        [
+          [-14, 12],
+          [0, 15],
+          [14, 12],
+        ],
+        3,
+        color,
+      )
+    })
+  }
+  for (let i = 0; i < 2; i++) {
+    const side = i ? 1 : -1
+    const x = middle + side * 80
+    if (game.blackReady)
+      for (let j = 0; j < 6; j++)
+        glow(
+          x - side * j * 12,
+          792 - j * 42,
+          28,
+          gold,
+          (6 - j + Math.floor(time / 80)) % 6 === 0 ? 0.95 : 0.22,
+        )
+  }
+  const start = game.blackReady || final
+  plate(217, 876, 142, 34, ink, 10)
+  plate(220, 879, 136, 28, start && pulse ? gold : '#3b1a2f', 8)
+  print(middle, 893, 'BLACK START', 21, start && pulse ? ink : start ? paper : '#e49e79')
+  // Pilot at the mouth of the drain. A banked reserve survives the timer.
+  lamp(middle, 965, 23, red, game.save > 0)
+  print(middle, 957, 'SHOOT', 15, game.save > 0 ? ink : '#ffbb96')
+  print(middle, 971, 'AGAIN', 15, game.save > 0 ? ink : '#ffbb96')
+  if (game.save > 0) print(middle, 1005, String(Math.ceil(game.save)), 20, gold, 4)
+  if (game.extra) {
+    star(333, 953, 18)
+    print(346, 976, 'RESERVE', 15, paper, 4)
+  }
+  for (const [i, { x, y }] of inlanes.entries()) {
+    const ox = outlanes[i].x
+    lamp(
+      x,
+      y - 4,
+      9,
+      blue,
+      elapsed('inlane', i) < 300 || (game.comboTime > 0 && game.hydroNext === 1 - i),
+    )
+    lamp(ox, y - 4, 9, red, elapsed('outlane', i) < 270 || game.save > 0 || (i === 0 && p.kickback))
+  }
+  plate(48, 905, 34, 15, metal(48, 905, 15))
+  plate(50, 905, 30, 6, p.kickback ? gold : '#983416')
+  if (p.kickback) glow(65, 908, 43, gold, 0.7)
+  at(66, 839, -Math.PI / 2, () => print(0, 0, 'RETURN', 16, p.kickback ? paper : '#ef8765', 4))
+  for (const [i, pop] of pops.entries()) if (elapsed('pop', i) < 150) glow(pop.x, pop.y - 12, 68, gold)
+  for (let i = 0; i < 2; i++) if (elapsed('sling', i) < 150) glow(i ? 419 : 157, 887, 78, red)
+  if (elapsed('zinger') < 200) glow(523, 649, 67, gold)
+  if (game.mode === 'surge' || game.mode === 'victory' || elapsed('jackpot') < 1050) {
+    for (let i = 0; i < 10; i++)
+      for (const x of [10, 553])
+        glow(
+          x,
+          100 + i * 93,
+          50,
+          game.mode === 'surge' ? red : gold,
+          0.45 + 0.35 * Math.sin(i - time * 0.013),
+        )
   }
 }
 function flippers(game: Game) {
@@ -627,36 +1142,23 @@ function plunger(power: number) {
   const tip = y + 12 + power * 59
   plate(x - 7, tip, 14, 116, metal(x, tip, 10))
   for (let i = 0; i < 9; i++) {
-    const yy = tip + 13 + (i * (1100 - tip - 13)) / 9
-    line(
-      [
-        [x - 14, yy + 4],
-        [x + 14, yy],
-      ],
-      5,
-      '#152334',
-    )
-    line(
-      [
-        [x - 14, yy + 3],
-        [x + 14, yy - 1],
-      ],
-      2,
-      '#d2e6ed',
-    )
+    const yy = tip + 13 + (i * (1171 - tip - 13)) / 9
+    segment(x - 14, yy + 4, x + 14, yy, 5, '#152334')
+    segment(x - 14, yy + 3, x + 14, yy - 1, 2, '#d2e6ed')
   }
   plate(x - 16, tip - 4, 32, 14, '#bd2214')
   plate(x - 15, tip - 5, 30, 5, '#ff7959')
-  for (let i = 0; i < 8; i++) plate(x - 10, y - 66 - i * 20, 20, 9, i < power * 8 ? gold : '#060d14')
+  for (let i = 0; i < 16; i++) plate(x - 15, 990 - i * 12, 15, 7, i < power * 16 ? gold : '#030917')
+  for (const [i, at] of [14, 9, 5].entries()) print(x + 10, 992 - at * 12, 'AMP'[i], 17, paper, 4)
 }
 function ball(x: number, y: number, z: number) {
   at(x, y - lift * z, 0, () => {
-    c.scale(1, 1.1)
+    c.scale(1, 1.14)
     const g = c.createRadialGradient(-4, -6, 1, 0, 0, R)
     ;['#fff', '#f4ffff', '#b5ddff', '#6d93bd', '#101828', '#203649', '#c8e8f6'].forEach((v, i) =>
       g.addColorStop(i / 6, v),
     )
-    glow(0, 0, 31, '#9ce9ff', 0.32)
+    glow(0, 0, 31, '#9ce9ff', 0.44)
     circle(0, 0, R + 1.3, '#02101b')
     circle(0, 0, R, g)
     circle(-4, -6, 4.5, 'white')
@@ -674,66 +1176,74 @@ function ball(x: number, y: number, z: number) {
 }
 
 export async function createView(canvas: HTMLCanvasElement) {
-  const image = new Image()
-  image.src = './field.webp'
+  const [plant, storm, inductor] = ['powerhouse', 'field', 'inductor'].map((name) => {
+    const image = new Image()
+    image.src = './' + name + '.webp'
+    return image
+  })
   await Promise.all([
-    image.decode(),
+    plant.decode(),
+    storm.decode(),
+    inductor.decode(),
     document.fonts.load('700 22px "Barlow Condensed"'),
     document.fonts.load('900 22px Orbitron'),
   ])
-  function layer(draw: () => void) {
-    const sheet = document.createElement('canvas')
-    sheet.width = canvas.width
-    sheet.height = canvas.height
-    c = sheet.getContext('2d')!
-    c.scale(2, 2)
+  function surface(sheet: HTMLCanvasElement, alpha = true) {
+    c = sheet.getContext('2d', { alpha })!
+    c.scale(canvas.width / width, canvas.height / length)
     c.lineCap = 'round'
     c.lineJoin = 'round'
+  }
+  function layer(draw: () => void, span = width, height = length) {
+    const sheet = document.createElement('canvas')
+    sheet.width = (canvas.width * span) / width
+    sheet.height = (canvas.height * height) / length
+    surface(sheet)
     draw()
     return sheet
   }
   const base = layer(() => {
-    deck(image)
-    popCaps()
+    deck(plant, storm)
+    guides()
+    caps()
+    apron()
   })
-  const bridge = layer(rampArt)
-  c = canvas.getContext('2d', { alpha: false })!
-  c.scale(2, 2)
-  c.lineCap = 'round'
-  c.lineJoin = 'round'
+  const raised = layer(trackArt)
+  const steel = layer(() => ball(36, 36, 0), 72, 72)
+  surface(canvas, false)
   return (game: Game, time: number, power: number) => {
-    c.drawImage(base, 0, 0, 560, 1120)
-    targets(game, time)
+    clock = time
+    const p = game.physics
+    const pulse = Math.sin(time * 0.009) > -0.28
+    c.drawImage(base, 0, 0, width, length)
+    if (game.mode === 'black') {
+      if (!game.ground[0]) plate(0, 0, middle, length, '#02061898')
+      if (!game.ground[1]) plate(middle, 0, width - middle, length, '#02061898')
+      if (game.strikeSide < 0) plate(0, 0, width, 470, '#02061872')
+    }
+    progress(game, time, pulse)
+    gateArt(game)
+    shotFan(game, pulse, time)
+    bankLights(game, pulse)
+    turret(game, time, inductor)
     flippers(game)
     plunger(power)
-    const balls = game.physics.balls
-    for (const b of balls) {
+    for (const b of p.balls) {
       const y = b.y + (b.waiting ? power * 59 : 0)
-      circle(b.x + 4, y + 5, R + 2, '#0008')
-      if (b.z <= R + 2) ball(b.x, y, b.z)
+      circle(b.x + 4, y + 5, R + 2, '#0009')
+      if (b.z < 32.5 && b.lift === undefined) c.drawImage(steel, b.x - 36, y - lift * b.z - 36, 72, 72)
     }
-    c.drawImage(bridge, 0, 0, 560, 1120)
-    for (const b of balls) if (b.z > R + 2) ball(b.x, b.y, b.z)
-    // Steel hoops arch over the playable ramp, crossing above the ball.
-    for (let i = 12; i < ramp.length; i += 10) {
-      const p = ramp[i]
-      at(p.x, p.y - (p.z + 27) * lift, Math.atan2(p.ny, p.nx), () => {
-        const hoop: Point[] = [
-          [-26, 0],
-          [-20, -4],
-          [20, -4],
-          [26, 0],
-        ]
-        line(hoop, 3, '#1e2b39')
-        line(hoop, 1.5, '#c7dbe7')
-      })
+    c.drawImage(raised, 0, 0, width, length)
+    trackLights(game, time)
+    for (const b of p.balls) {
+      // Keep a ball in the tunnels readable through translucent upper plastics.
+      if (b.z < 32.5 && b.lift === undefined) {
+        if (b.y > 813 || b.y < 36 || (b.x > 177 && b.x < 390)) continue
+        c.globalAlpha = 0.61
+      }
+      c.drawImage(steel, b.x - 36, b.y - lift * b.z - 36, 72, 72)
+      c.globalAlpha = 1
     }
-    if (game.stage === 'surge' || game.stage === 'ramp' || game.comboShot === 'ramp') {
-      for (let i = 0; i < ramp.length; i += 4)
-        if ((i + Math.floor(time / 22)) % 16 < 5) {
-          const p = ramp[i]
-          glow(p.x - (p.nx * p.w) / 2, p.y - (p.ny * p.w) / 2 - (p.z + 18) * lift, 26, gold, 0.8)
-        }
-    }
+    hoops()
   }
 }

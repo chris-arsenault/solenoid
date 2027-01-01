@@ -1,33 +1,75 @@
-import type { Switch } from './events'
-import { R, core, inlanes, lanes, outlanes, pops, ramp, shooter, spinner, walls } from './table'
+import { batLength, clamp, contact, down, edge, normal, type Bat, type Sphere } from './contact'
+import type { Hit } from './events'
+import { rampContact, ramps, updateDiverter, type RampState } from './ramps'
+import {
+  R,
+  core,
+  dispatch,
+  glass,
+  inlanes,
+  lanes,
+  outlanes,
+  pivots,
+  pops,
+  rack,
+  shooter,
+  spinner,
+  walls,
+  width,
+} from './table'
 
-type Hit = (type: Switch, index: number, strength: number, pan: number) => void
-const clamp = (t: number) => Math.max(0, Math.min(1, t))
-const gravity = 9810,
-  pitch = (6.5 * Math.PI) / 180
-const down = gravity * Math.sin(pitch),
-  normal = gravity * Math.cos(pitch)
-const batLength = 78,
-  rest = (26 * Math.PI) / 180,
-  raised = (-36 * Math.PI) / 180
-
-function makeBat(x: number, side: number) {
-  return {
-    x,
-    y: 942,
-    side,
-    r: 11,
-    tip: 7,
-    angle: rest,
-    omega: 0,
-    x2: x + side * batLength * Math.cos(rest),
-    y2: 942 + batLength * Math.sin(rest),
-  }
+type Route = 'launch' | 'plunge' | 'west' | 'east' | 'westLap' | 'eastLap' | 'spill'
+export interface Ball extends Sphere, RampState {
+  id: number
+  waiting: boolean
+  auto: boolean
+  held: 'rack' | 'core' | 'dispatch' | 'hold' | null
+  slot: number
+  release: number
+  route: Route | null
+  kick: number
+  noise: number
+  switchTime: number
+  batTime: number
 }
-type Bat = ReturnType<typeof makeBat>
+const rad = Math.PI / 180
+const pan = (x: number) => clamp((x - 288) / 288, -1, 1)
+const coreDuration = 4.5
+// Clear plastic guards isolate the spaces behind the deck mechanisms.
+// Cut the guard down at actual overhead crossings, leaving a 3 mm bed
+// beneath each track. A wireform passing over one end of a long guide
+// must not open up the other end to airborne multiballs.
+const overhead = ramps.flatMap((r) => [
+  ...r.lift.filter((s) => s.nx < 1),
+  ...r.fork,
+  ...r.upper,
+  ...r.return,
+])
+const guards = walls.map((w) => {
+  const dx = w.x2 - w.x,
+    dy = w.y2 - w.y
+  const along = (p: { x: number; y: number }) =>
+    clamp(((p.x - w.x) * dx + (p.y - w.y) * dy) / (dx * dx + dy * dy))
+  const crosses = (s: (typeof overhead)[number], t: number) =>
+    Math.hypot(w.x + dx * t - s.x, w.y + dy * t - s.y) < w.r + s.w / 2 + 2
+  const cuts = overhead.filter((s) => crosses(s, along(s)))
+  const heightAt = (b: Ball) => {
+    const t = along(b)
+    let height = glass
+    for (const s of cuts) if (crosses(s, t)) height = Math.min(height, s.z - 3)
+    return height
+  }
+  return { ...w, heightAt }
+})
+const rows = Array.from({ length: 24 }, (_, row) =>
+  guards.filter(
+    (w) => Math.min(w.y, w.y2) < (row + 1) * 50 + R + w.r && Math.max(w.y, w.y2) > row * 50 - R - w.r,
+  ),
+)
 
-function makeBall(auto: boolean) {
+function makeBall(id: number, auto: boolean): Ball {
   return {
+    id,
     ...shooter,
     z: R,
     vx: 0,
@@ -38,130 +80,29 @@ function makeBall(auto: boolean) {
     wz: 0,
     waiting: true,
     auto,
-    held: 0,
-    cool: 0,
+    held: null,
+    slot: -1,
+    release: 0,
+    route: null,
     kick: 0,
     noise: 0,
+    switchTime: 0,
+    batTime: 0,
   }
 }
-type Ball = ReturnType<typeof makeBall>
 
-// Surface-relative impulse at a sphere contact. Angular velocity is stored
-// multiplied by the ball radius. I = 2/5 mR² gives the factor 3.5 below.
-function contact(
-  b: Ball,
-  nx: number,
-  ny: number,
-  nz: number,
-  depth: number,
-  bounce: number,
-  grip: number,
-  ux = 0,
-  uy = 0,
-) {
-  b.x += depth * nx
-  b.y += depth * ny
-  b.z += depth * nz
-  const x = b.vx - ux - b.wy * nz + b.wz * ny
-  const y = b.vy - uy - b.wz * nx + b.wx * nz
-  const z = b.vz - b.wx * ny + b.wy * nx
-  const v = x * nx + y * ny + z * nz
-  if (v >= 0) return 0
-  const impulse = -v * (v < -95 ? 1 + bounce : 1)
-  const tx = x - v * nx,
-    ty = y - v * ny,
-    tz = z - v * nz
-  const drag = Math.min(1 / 3.5, (grip * impulse) / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-12))
-  b.vx += nx * impulse - drag * tx
-  b.vy += ny * impulse - drag * ty
-  b.vz += nz * impulse - drag * tz
-  b.wx += 2.5 * drag * (ny * tz - nz * ty)
-  b.wy += 2.5 * drag * (nz * tx - nx * tz)
-  b.wz += 2.5 * drag * (nx * ty - ny * tx)
-  return -v
-}
-
-// Project onto a rail or a moving tapered bat. Surface speed follows the
-// actual point of impact, so tapping, holding and hitting near the tip differ.
-function edge(
-  b: Ball,
-  x: number,
-  y: number,
-  x2: number,
-  y2: number,
-  r: number,
-  bounce: number,
-  grip: number,
-  bat?: Bat,
-) {
-  const dx = x2 - x,
-    dy = y2 - y
-  let t = ((b.x - x) * dx + (b.y - y) * dy) / (dx * dx + dy * dy)
-  if (bat) {
-    const d = Math.abs((b.x - x) * dy - (b.y - y) * dx) / batLength
-    t -= (d * (r - bat.tip)) / (batLength * batLength)
-  }
-  t = clamp(t)
-  const px = b.x - x - dx * t,
-    py = b.y - y - dy * t
-  const rr = R + r + (bat ? (bat.tip - r) * t : 0)
-  const d2 = px * px + py * py
-  if (d2 >= rr * rr) return 0
-  const d = Math.sqrt(d2) || 1,
-    nx = px / d,
-    ny = py / d
-  const w = bat ? bat.side * bat.omega : 0
-  const ux = -w * (b.y - y - ny * R),
-    uy = w * (b.x - x - nx * R)
-  const speed = (ux - b.vx) * nx + (uy - b.vy) * ny
-  const e = bounce > 0.7 ? bounce / (1 + 0.00015 * Math.max(0, speed)) : bounce
-  return contact(b, nx, ny, 0, rr - d, e, grip, ux, uy)
-}
-
-// Sidewalls follow the same ribbon as the art. The climb is supported by a
-// solid housing, the return bridge leaves room for a second ball underneath.
-const rails = ramp.slice(1).flatMap((s, i) => {
-  const a = ramp[i]
-  return [-1, 1].map((sign) => ({
-    x: a.x + (sign * a.w * a.nx) / 2,
-    y: a.y + (sign * a.w * a.ny) / 2,
-    x2: s.x + (sign * s.w * s.nx) / 2,
-    y2: s.y + (sign * s.w * s.ny) / 2,
-    base: i < 28 ? 0 : a.z - 2,
-    top: s.z + 24,
-  }))
-})
-function tower(b: Ball) {
-  if (b.x < 307 || b.y < 100 || b.y > 766) return
-  for (const s of rails) {
-    if (b.z < s.base - R || b.z > s.top + R || Math.abs(b.x - s.x) > 36 || Math.abs(b.y - s.y) > 37)
-      continue
-    edge(b, s.x, s.y, s.x2, s.y2, 2, 0.22, 0.06)
-  }
-  for (let i = 1; i < ramp.length; i++) {
-    const a = ramp[i - 1],
-      c = ramp[i]
-    if (Math.abs(b.x - a.x) > 55 || Math.abs(b.y - a.y) > 55) continue
-    // Adjacent cross sections delimit a patch of the ramp. Use signed
-    // distances to the two cuts to interpolate the local height and gradient.
-    const u = (b.x - a.x) * a.ny - (b.y - a.y) * a.nx
-    const v = (b.y - c.y) * c.nx - (b.x - c.x) * c.ny
-    if (u < 0 || v < 0 || u + v < 0.001) continue
-    const t = u / (u + v),
-      nx = a.nx + t * (c.nx - a.nx),
-      ny = a.ny + t * (c.ny - a.ny)
-    const across = (b.x - a.x - t * (c.x - a.x)) * nx + (b.y - a.y - t * (c.y - a.y)) * ny
-    if (Math.abs(across) > (a.w + t * (c.w - a.w)) / 2) continue
-    const height = a.z + t * (c.z - a.z),
-      slope = (c.z - a.z) / (u + v)
-    const nz = 1 / Math.sqrt(1 + slope * slope)
-    const gap = (b.z - height) * nz
-    if (gap < 0 && gap > -R) contact(b, ny * slope * nz, -nx * slope * nz, -nz, R + gap, 0.12, 0.05)
-    if (gap >= 0 && gap < R) contact(b, -ny * slope * nz, nx * slope * nz, nz, R - gap, 0.04, 0.12)
-    // Clear retaining wires keep a fast ball in the channel at the crest.
-    if (i >= 12 && gap > 38 - R)
-      contact(b, ny * slope * nz, -nx * slope * nz, -nz, gap - 38 + R, 0.15, 0.05)
-    return
+function makeBat({ x, y, side, rest }: (typeof pivots)[number]): Bat {
+  const angle = rest * rad
+  return {
+    x,
+    y,
+    side,
+    r: 11,
+    tip: 7,
+    angle,
+    omega: 0,
+    x2: x + side * batLength * Math.cos(angle),
+    y2: y + batLength * Math.sin(angle),
   }
 }
 
@@ -169,59 +110,143 @@ function collide(a: Ball, b: Ball) {
   const x = a.x - b.x,
     y = a.y - b.y,
     z = a.z - b.z
-  const d = Math.sqrt(x * x + y * y + z * z)
-  if (d >= 2 * R || !d) return
-  if (a.held > 0 || b.held > 0) {
-    const sign = a.held > 0 ? -1 : 1
-    contact(sign > 0 ? a : b, (sign * x) / d, (sign * y) / d, (sign * z) / d, 2 * R - d, 0.8, 0.05)
+  const d2 = x * x + y * y + z * z
+  if (d2 >= 4 * R * R || !d2 || (a.held && b.held)) return
+  const d = Math.sqrt(d2)
+  if (a.held || b.held) {
+    const sign = a.held ? -1 : 1
+    contact(a.held ? b : a, (sign * x) / d, (sign * y) / d, (sign * z) / d, 2 * R - d, 0.8, 0.05)
     return
   }
-  const impulse = Math.max(
-    0,
-    (-0.96 * ((a.vx - b.vx) * x + (a.vy - b.vy) * y + (a.vz - b.vz) * z)) / (d * d),
-  )
+  const impulse = Math.max(0, (-0.96 * ((a.vx - b.vx) * x + (a.vy - b.vy) * y + (a.vz - b.vz) * z)) / d2)
   const delta = (R - d / 2) / d
   a.x += x * delta
-  b.x -= x * delta
   a.y += y * delta
-  b.y -= y * delta
   a.z += z * delta
+  b.x -= x * delta
+  b.y -= y * delta
   b.z -= z * delta
   a.vx += x * impulse
-  b.vx -= x * impulse
   a.vy += y * impulse
-  b.vy -= y * impulse
   a.vz += z * impulse
+  b.vx -= x * impulse
+  b.vy -= y * impulse
   b.vz -= z * impulse
+}
+
+// Damped capture. A grazing hit can leave the field before the seat closes.
+// The socket physically locates the last millimetre once motion has died away.
+function seat(b: Ball, socket: { x: number; y: number }, range: number, dt: number) {
+  const x = socket.x - b.x,
+    y = socket.y - b.y,
+    d = Math.hypot(x, y)
+  if (d >= range) return false
+  const grip = dt * (1 - d / range)
+  b.vx += (x * 21000 - 250 * b.vx) * grip
+  b.vy += (y * 21000 - 250 * b.vy) * grip
+  if (d > 1.2 || b.vx * b.vx + b.vy * b.vy > 120 * 120) return false
+  b.x = socket.x
+  b.y = socket.y
+  b.z = R
+  b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0
+  return true
 }
 
 export class Physics {
   balls: Ball[] = []
-  flippers = [makeBat(156, 1), makeBat(358, -1)]
-  disabled = false
-  fuses = [false, false, false, false]
-  private pulling?: Ball
-  private hit: Hit
-  constructor(hit: Hit) {
-    this.hit = hit
+  flippers = pivots.map(makeBat)
+  drops = [false, false, false]
+  rackOpen = false
+  captureRamp = false
+  divertEast = false
+  spillEast = false
+  kickback = false
+  upperRoute = false
+  topSpill = false
+  topStop = false
+  coreAngle = -49 * rad
+  coreTime = 0
+  spinnerAngle = 0
+  private spin = 0
+  private spinnerBall = -1
+  private jetReset = pops.map(() => 0)
+  private coreReset = 0
+  private scoopReset = 0
+  private rackReset = 0
+  private shutterOccupied = false
+  private dark = false
+  private queued: boolean[] = []
+  private nextId = 1
+  private stepping = false
+  private raise = false
+  constructor(public readonly hit: Hit) {}
+
+  get disabled() {
+    return this.dark
+  }
+  set disabled(value: boolean) {
+    this.dark = value
+    if (!value) return
+    this.cancelServes()
+    this.releaseHolds()
+    this.coreTime = 0
+    for (const b of this.balls) {
+      if (b.held === 'core') b.held = null
+      if (b.held === 'dispatch') this.ejectDispatch(b)
+    }
   }
   get ready() {
     return this.balls.some((b) => b.waiting && !b.auto)
   }
   get magnet() {
-    return this.balls.some((b) => b.held > 0)
+    return this.balls.some((b) => b.held === 'core')
+  }
+  get locked() {
+    return this.balls.reduce((n, b) => n + Number(b.held === 'rack'), 0)
+  }
+  get pending() {
+    return this.queued.length
+  }
+  get live() {
+    return this.pending + this.balls.length - this.locked
+  }
+  get holdSide() {
+    return this.balls.find((b) => b.held === 'hold')?.slot ?? -1
+  }
+  get shutterOpen() {
+    return (
+      (this.rackOpen && !this.disabled && this.drops.every(Boolean) && this.locked < 2) ||
+      this.shutterOccupied ||
+      this.balls.some((b) => (b.held === 'rack' && b.release > 0) || this.exitingRack(b))
+    )
+  }
+  private exitingRack(b: Ball) {
+    return !b.held && b.x > 187 && b.x < 246 && b.y < 435 && b.y > 320
+  }
+  private shooterBusy() {
+    return this.balls.some((b) => (b.x > 564 && b.y > 205 && b.z < 33) || b.route === 'launch')
   }
   serve(auto = false) {
-    this.balls.push(makeBall(auto))
+    if (this.disabled || this.pending + this.balls.length >= 3) return false
+    if (this.stepping || this.pending || this.shooterBusy()) this.queued.push(auto)
+    else this.balls.push(makeBall(this.nextId++, auto))
+    return true
+  }
+  cancelServes() {
+    this.queued.length = 0
   }
   plunge(power: number) {
     const b = this.balls.find((b) => b.waiting && !b.auto)
-    if (b) this.launch(b, power)
+    if (b && !this.disabled) this.launch(b, power)
   }
   private launch(b: Ball, power: number) {
     b.waiting = false
-    b.vy = -(1725 + 330 * clamp(power) ** 2)
-    this.hit('launch', 0, 0.6 + 0.4 * power, 1)
+    b.route = 'launch'
+    // A short pull can roll back to the plunger. The next band trickles
+    // through the shooter wire onto the upper bat before reaching the lanes.
+    const pull = clamp(power)
+    b.vy = -(1450 + 850 * pull * (1.7 - 0.7 * pull))
+    this.hit('launch', 0, 0.6 + 0.4 * power, 1, b.id)
   }
   nudge(direction: number) {
     if (this.disabled) return
@@ -231,108 +256,311 @@ export class Physics {
         b.vy -= direction ? 90 : 360
       }
   }
+  resetDrops() {
+    this.raise = true
+    this.checkDrops()
+  }
+  private checkDrops() {
+    if (
+      this.balls.some(
+        (b) =>
+          (b.held === 'rack' && b.release > 0) ||
+          this.exitingRack(b) ||
+          (b.x > 168 && b.x < 265 && Math.abs(b.y - 455) < 22),
+      )
+    )
+      return
+    this.drops.fill(false)
+    this.raise = false
+  }
+  releaseRack() {
+    let delay = 0.02
+    for (let n = rack.length - 1; n >= 0; n--) {
+      const b = this.balls.find((b) => b.held === 'rack' && b.slot === n)
+      if (!b) continue
+      if (!b.release) b.release = delay
+      delay += 0.47
+    }
+  }
+  releaseHolds() {
+    for (const b of this.balls)
+      if (b.held === 'hold') {
+        const side = b.slot
+        b.held = null
+        b.slot = -1
+        this.hit('unhold', side, 1, pan(b.x), b.id)
+      }
+  }
+  fire() {
+    const b = this.balls.find((b) => b.held === 'core')
+    if (b && !this.disabled) this.fireCore(b, true)
+  }
+  private fireCore(b: Ball, manual: boolean) {
+    this.coreTime = 0
+    b.held = null
+    this.coreReset = 0.4
+    b.vx = 2150 * Math.sin(this.coreAngle)
+    b.vy = 2150 * Math.cos(this.coreAngle)
+    this.hit('fire', Number(manual), 1, 0, b.id)
+  }
+  private ejectDispatch(b: Ball) {
+    b.held = null
+    this.scoopReset = 0.42
+    b.vx = 680
+    b.vy = 600
+  }
+  private heldBall(b: Ball, dt: number) {
+    if (b.held === 'core') {
+      this.coreTime = Math.max(0, this.coreTime - dt)
+      const phase = (coreDuration - this.coreTime) / 1.5
+      this.coreAngle = (-49 + 90 * (1 - Math.abs(1 - (phase % 2)))) * rad
+      if (!this.coreTime) this.fireCore(b, false)
+    } else if (b.release > 0 && (b.release = Math.max(0, b.release - dt)) === 0) {
+      if (b.held === 'dispatch') this.ejectDispatch(b)
+      else if (b.held === 'rack') {
+        const slot = b.slot
+        b.held = null
+        b.slot = -1
+        this.rackReset = 0.35
+        b.vx = 42
+        b.vy = 900
+        this.hit('release', slot, 1, pan(b.x), b.id)
+      }
+    }
+  }
 
   step(dt: number, left: boolean, right: boolean) {
-    // One coil, one capture. Competing fields would pin several touching
-    // balls around the edge of the cup and none could reach the switch.
-    const inField = (b: Ball) =>
-      b.cool <= 0 && b.z < 28 && (core.x - b.x) ** 2 + (core.y - b.y) ** 2 < 60 ** 2
-    if (this.disabled || this.magnet) this.pulling = undefined
-    else if (!this.pulling || !inField(this.pulling)) this.pulling = this.balls.find(inField)
-
-    for (const f of this.flippers) {
-      const on = !this.disabled && (f.side > 0 ? left : right)
-      if (on && f.angle === rest) this.hit('flip', f.side > 0 ? 0 : 1, 0.75, -f.side * 0.65)
-      f.omega += (on ? -1900 : 425) * dt
-      f.angle += f.omega * dt
-      if (f.angle <= raised || f.angle >= rest) {
-        f.angle = Math.max(raised, Math.min(rest, f.angle))
-        f.omega = 0
-      }
-      f.x2 = f.x + f.side * batLength * Math.cos(f.angle)
-      f.y2 = f.y + batLength * Math.sin(f.angle)
-    }
+    if (this.pending && !this.shooterBusy())
+      this.balls.push(makeBall(this.nextId++, this.queued.shift()!))
+    this.stepping = true
+    this.shutterOccupied =
+      this.shutterOpen &&
+      this.balls.some((b) => !b.held && b.x > 187 && b.x < 246 && b.y > 320 && b.y < 453)
+    for (let i = 0; i < pops.length; i++) this.jetReset[i] -= dt
+    // A just-fired socket must demagnetize even if the ejected ball
+    // rebounds immediately into a new arrival.
+    this.coreReset -= dt
+    this.scoopReset -= dt
+    this.rackReset -= dt
+    if (this.raise) this.checkDrops()
+    this.bridge()
+    updateDiverter(this)
+    this.driveSpinner(dt)
+    this.driveBats(dt, left, right)
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i]
       if (b.waiting) {
         if (
           (b.auto || this.disabled) &&
-          !this.balls.some((o) => !o.waiting && (o.x > 498 || (o.x > 370 && o.y < 122)))
+          !this.balls.some((o) => o !== b && o.z < 33 && (o.x > 564 || o.y < 160))
         )
           this.launch(b, 0.9)
         continue
       }
-      this.move(b, dt)
-      if (b.y > 1085) {
+      if (b.held) this.heldBall(b, dt)
+      else this.move(b, dt)
+      if (b.y > 1116) {
         this.balls.splice(i, 1)
-        this.hit('drain', 0, 1, (b.x - 257) / 257)
+        this.hit('drain', 0, 1, pan(b.x), b.id)
         continue
       }
       for (let j = i + 1; j < this.balls.length; j++)
         if (!this.balls[j].waiting) collide(b, this.balls[j])
+    }
+    this.stepping = false
+  }
+
+  private bridge() {
+    const requested = this.balls.some(
+      (b) => b.route === 'plunge' || b.route === 'spill' || (b.route === 'launch' && b.y < 310),
+    )
+    const occupied = this.balls.some((b) => b.z < 33 && b.x > 162 && b.x < 389 && b.y < 88)
+    // The long bridge withdraws under a ball that loses its momentum in
+    // traffic. Never raise the stop through a ball already on the bridge.
+    if (occupied) {
+      if (
+        this.topSpill ||
+        !this.balls.some(
+          (b) => b.z < 33 && b.x > 184 && b.x < 392 && b.y > 48 && b.y < 62 && Math.abs(b.vx) < 160,
+        )
+      )
+        return
+      this.topSpill = true
+      this.topStop = false
+    } else {
+      if (this.topSpill === requested && this.topStop === requested) return
+      this.topSpill = this.topStop = requested
+    }
+    this.hit('gate', 0, 0.85, 0, -1)
+  }
+  private driveSpinner(dt: number) {
+    if (!this.spin) return
+    const before = this.spinnerAngle
+    this.spin -= dt * (3.3 * this.spin + 55 * Math.sin(before))
+    this.spinnerAngle += dt * this.spin
+    const turn = (angle: number) => Math.round(angle / (Math.PI * 2))
+    if (turn(before) !== turn(this.spinnerAngle) && !this.disabled)
+      this.hit('spinner', 0, clamp(Math.abs(this.spin) / 55), pan(spinner.x), this.spinnerBall)
+    if (Math.abs(this.spin) < 0.01 && Math.abs(Math.sin(this.spinnerAngle)) < 0.002) {
+      this.spin = 0
+      this.spinnerAngle = 0
+    }
+  }
+  private driveBats(dt: number, left: boolean, right: boolean) {
+    for (let i = 0; i < this.flippers.length; i++) {
+      const f = this.flippers[i],
+        p = pivots[i]
+      const on = !this.disabled && (i === 0 ? left : right)
+      const rest = p.rest * rad,
+        raised = p.raised * rad
+      if (on && f.angle === rest) this.hit('flip', i, 0.75, pan(f.x), -1)
+      f.omega += (on ? -p.accel : 425) * dt
+      f.angle += f.omega * dt
+      if (f.angle <= raised || f.angle >= rest) {
+        f.angle = clamp(f.angle, raised, rest)
+        f.omega = 0
+      }
+      f.x2 = f.x + f.side * batLength * Math.cos(f.angle)
+      f.y2 = f.y + batLength * Math.sin(f.angle)
+    }
+  }
+
+  // Assign each physical coil to its nearest free ball. Pulling a second
+  // one behind it would pin both outside the switch.
+  private capture(b: Ball, socket: { x: number; y: number }, range: number, dt: number) {
+    const distance = (o: Ball) => Math.hypot(o.x - socket.x, o.y - socket.y)
+    const d = distance(b)
+    if (
+      d >= range ||
+      this.balls.some(
+        (o) => o !== b && !o.held && o.z < 28 && (distance(o) < d || (distance(o) === d && o.id < b.id)),
+      )
+    )
+      return false
+    return seat(b, socket, range, dt)
+  }
+  private devices(b: Ball, dt: number) {
+    if (this.disabled || b.z > 28) return
+    if (this.rackReset <= 0 && this.rackOpen && this.drops.every(Boolean) && this.exitingRack(b)) {
+      const slot = rack.findIndex((_, i) => !this.balls.some((o) => o.held === 'rack' && o.slot === i))
+      if (slot >= 0 && this.capture(b, rack[slot], 39, dt)) {
+        b.held = 'rack'
+        b.slot = slot
+        this.hit('rack', slot, 1, pan(b.x), b.id)
+      }
+    } else if (
+      this.scoopReset <= 0 &&
+      b.x < 78 &&
+      b.y > 515 &&
+      b.y < 622 &&
+      !this.balls.some((o) => o.held === 'dispatch')
+    ) {
+      if (this.capture(b, dispatch, 54, dt)) {
+        b.held = 'dispatch'
+        b.release = 0.45
+        this.hit('dispatch', 0, 1, pan(b.x), b.id)
+      }
+    } else if (this.coreReset <= 0 && Math.hypot(b.x - core.x, b.y - core.y) < core.r && !this.magnet) {
+      if (this.capture(b, core, core.r, dt)) {
+        b.held = 'core'
+        this.coreAngle = -49 * rad
+        this.coreTime = coreDuration
+        this.hit('core', 0, 1, 0, b.id)
+      }
     }
   }
 
   private move(b: Ball, dt: number) {
     const x = b.x,
       y = b.y,
-      pan = Math.min(1, (x - 257) / 257)
-    b.cool -= dt
+      z = b.z
     b.kick -= dt
     b.noise -= dt
-    const dx = core.x - b.x,
-      dy = core.y - b.y,
-      dist = Math.sqrt(dx * dx + dy * dy)
-    if (b.held > 0) {
-      b.held -= dt
-      if (b.held > 0 && !this.disabled) return
-      b.held = 0
-      b.cool = 0.65
-      b.vx = -850
-      b.vy = 1150
-    } else if (this.pulling === b) {
-      const pull = (1 - dist / 60) * dt
-      b.vx += (dx * 1500 - 42 * b.vx) * pull
-      b.vy += (dy * 1500 - 42 * b.vy) * pull
-      if (dist < 9 && b.vx * b.vx + b.vy * b.vy < 200 ** 2) {
-        b.held = 0.65
-        b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0
-        this.hit('core', 0, 1, pan)
-        return
-      }
-    }
+    b.switchTime -= dt
+    b.batTime -= dt
+    this.devices(b, dt)
+    if (b.held) return
     b.vy += down * dt
     b.vz -= normal * dt
     b.x += b.vx * dt
     b.y += b.vy * dt
     b.z += b.vz * dt
     if (b.z < R) contact(b, 0, 0, 1, R - b.z, 0.25, 0.09)
-    if (b.z > 138 - R) contact(b, 0, 0, -1, b.z - 138 + R, 0.38, 0.12)
-    tower(b)
-    this.deck(b, pan)
-
-    if (b.z < 32) {
-      if (y > spinner.y && b.y <= spinner.y && b.x < 95) this.hit('spinner', 0, 0.7, pan)
-      if (y > 208 && b.y <= 208 && b.x < 76) this.hit('orbit', 0, 1, pan)
-      if (y < 130 && b.y >= 130) {
-        const i = lanes.findIndex((l) => Math.abs(l.x - b.x) < 29)
-        if (i >= 0) this.hit('lane', i, 0.6, pan)
-      }
-      if (y < 816 && b.y >= 816) {
-        for (const i of [0, 1]) {
-          if (Math.abs(b.x - inlanes[i].x) < 22) this.hit('inlane', i, 0.6, pan)
-          if (Math.abs(b.x - outlanes[i].x) < 22) this.hit('outlane', i, 0.6, pan)
-        }
-      }
+    if (b.z > glass - R) contact(b, 0, 0, -1, b.z - glass + R, 0.38, 0.12)
+    // The timber sides and headboard extend all the way to the glass.
+    if (b.x < R + 3) contact(b, 1, 0, 0, R + 3 - b.x, 0.45, 0.12)
+    if (b.x > width - R - 3) contact(b, -1, 0, 0, b.x - width + R + 3, 0.45, 0.12)
+    if (b.y < R + 3) contact(b, 0, 1, 0, R + 3 - b.y, 0.45, 0.12)
+    rampContact(b, x, y, z, dt, this)
+    if (b.held) return
+    this.deck(b)
+    if (b.z >= 32.5) return
+    if (b.x > 564 && b.y > shooter.y && b.vy > 0) {
+      Object.assign(b, makeBall(b.id, b.auto || this.disabled || b.route !== 'launch'))
+      return
     }
-    if (b.z > 60 && x < 424 && b.x >= 424 && b.y < 208) this.hit('ramp', 0, 1, pan)
-    // A weak plunge that did not clear the gate returns to the spring.
-    if (b.x > 498 && b.y > shooter.y && b.vy > 0)
-      Object.assign(b, makeBall(this.disabled || b.auto || this.balls.length > 1))
+    this.switches(b, x, y)
   }
 
-  private deck(b: Ball, pan: number) {
-    for (const w of walls) {
+  private switches(b: Ball, x: number, y: number) {
+    const p = pan(b.x)
+    if (b.route === 'launch' && b.x <= 546 && b.y < 221) {
+      b.route = 'plunge'
+      this.hit('entry', 0, 1, p, b.id)
+    }
+    // Two ordered crossings certify a lap. A shooter or a weak entrance
+    // cannot steal an orbit from another ball traversing the same bridge.
+    if (y >= 385 && b.y < 385) {
+      if (b.x < 105) b.route = 'west'
+      else if (b.x > 471 && b.x < 560) b.route = this.spillEast && !this.disabled ? 'spill' : 'east'
+    }
+    if (b.y < 70) {
+      if (x < 288 && b.x >= 288 && b.route === 'west') b.route = 'westLap'
+      else if (x > 288 && b.x <= 288 && b.route === 'east') b.route = 'eastLap'
+    }
+    if (y < 340 && b.y >= 340 && (b.x < 99 || (b.x > 477 && b.x < 560))) {
+      const side = b.x > 288 ? 0 : 1
+      if (side === 0 && b.route === 'plunge') this.hit('upper', 0, 1, p, b.id)
+      if (b.route === (side === 0 ? 'westLap' : 'eastLap')) this.hit('orbit', side, 1, p, b.id)
+      b.route = null
+    }
+    if (y < 110 && b.y >= 110) {
+      const i = lanes.findIndex((l) => Math.abs(l.x - b.x) < 26)
+      if (i >= 0) {
+        if (b.route === 'spill') this.hit('spill', 1, 1, p, b.id)
+        b.route = null
+        this.hit('lane', i, 0.6, p, b.id)
+      }
+    }
+    if (y < 460 && b.y >= 460 && b.x < 564) b.route = null
+    if (y >= 350 && b.y < 350 && b.x > 302 && b.x < 387) this.hit('passage', 0, 1, p, b.id)
+    if (b.x < 102) {
+      const before = y - spinner.y + (x - spinner.x) * 0.25
+      const after = b.y - spinner.y + (b.x - spinner.x) * 0.25
+      if (before < 0 !== after < 0) {
+        const speed = b.vy + 0.25 * b.vx
+        this.spin = 0.2 * this.spin + 0.031 * speed
+        this.spinnerBall = b.id
+        b.vy -= 0.015 * speed
+      }
+    }
+    if (y < 876 && b.y >= 876) {
+      for (const i of [0, 1]) {
+        if (Math.abs(b.x - inlanes[i].x) < 22) this.hit('inlane', i, 0.6, p, b.id)
+        if (Math.abs(b.x - outlanes[i].x) < 22) this.hit('outlane', i, 0.6, p, b.id)
+      }
+    }
+    if (this.kickback && !this.disabled && b.x < 85 && y < 909 && b.y >= 909) {
+      this.kickback = false
+      b.vx = 38
+      b.vy = -2450
+      this.hit('kickback', 0, 1, p, b.id)
+    }
+  }
+
+  private deck(b: Ball) {
+    const p = pan(b.x)
+    for (const w of rows[Math.floor(b.y / 50)] ?? []) {
       if (
         b.x < Math.min(w.x, w.x2) - 22 ||
         b.x > Math.max(w.x, w.x2) + 22 ||
@@ -341,16 +569,26 @@ export class Physics {
       )
         continue
       const { kind, index } = w
-      // Cabinet rails run up to the glass. Airborne balls can clear switches.
-      if (b.z >= 34 && kind !== 'guide') continue
-      if (kind === 'fuse' && this.fuses[index]) continue
-      if (kind === 'gate' && (index ? -1 : 1) * ((w.x2 - w.x) * b.vy - (w.y2 - w.y) * b.vx) > 0) continue
+      if (kind === 'drop' && this.drops[index]) continue
+      if (kind === 'shutter' && this.shutterOpen) continue
+      if (
+        kind === 'gate' &&
+        (index === 0 ? b.route === 'launch' : index === 1 ? this.topSpill : !this.topStop)
+      )
+        continue
       const soft = kind === 'rubber' || kind === 'sling' || kind === 'zinger'
+      if (b.z >= 32.5) {
+        if (kind !== 'gate') edge(b, w.x, w.y, w.x2, w.y2, w.r, 0.45, 0.12, undefined, w.heightAt(b))
+        continue
+      }
       const speed = edge(b, w.x, w.y, w.x2, w.y2, w.r, soft ? 0.9 : 0.36, soft ? 0.42 : 0.12)
       if (speed < 60) continue
-      if (kind === 'fuse' && !this.disabled) {
-        this.fuses[index] = true
-        this.hit('fuse', index, Math.min(1, speed / 1250), pan)
+      if (kind === 'drop' && !this.disabled) {
+        this.drops[index] = true
+        this.hit('drop', index, clamp(speed / 1250), p, b.id)
+      } else if (kind === 'bank' && !this.disabled && b.switchTime <= 0) {
+        b.switchTime = 0.04
+        this.hit('bank', index, clamp(speed / 1250), p, b.id)
       } else if (
         ((kind === 'sling' && b.y < w.y2 - 4) || kind === 'zinger') &&
         !this.disabled &&
@@ -358,36 +596,37 @@ export class Physics {
       ) {
         b.kick = 0.065
         b.vx += kind === 'zinger' ? -1680 : index ? -880 : 880
-        b.vy -= kind === 'zinger' ? 1270 : 475
-        this.hit(kind, index, 1, pan)
+        b.vy -= kind === 'zinger' ? 400 : 475
+        this.hit(kind, index, 1, p, b.id)
       } else if (b.noise <= 0 && speed > 320) {
         b.noise = 0.034
-        this.hit('wall', 0, Math.min(1, speed / 2200), pan)
+        this.hit('wall', 0, clamp(speed / 2200), p, b.id)
       }
     }
-    if (b.z >= 34) return
+    if (b.z >= 32.5) return
     for (let i = 0; i < pops.length; i++) {
-      const p = pops[i],
-        dx = b.x - p.x,
-        dy = b.y - p.y,
-        d = Math.sqrt(dx * dx + dy * dy)
-      if (d >= p.r + R || !d) continue
-      contact(b, dx / d, dy / d, 0, p.r + R - d, 0.48, 0.12)
-      if (!this.disabled && b.kick <= 0) {
-        const force = Math.max(0, 1800 - (b.vx * dx + b.vy * dy) / d)
+      const a = pops[i],
+        dx = b.x - a.x,
+        dy = b.y - a.y,
+        d = Math.hypot(dx, dy)
+      if (d >= a.r + R || !d) continue
+      contact(b, dx / d, dy / d, 0, a.r + R - d, 0.48, 0.12)
+      if (!this.disabled && this.jetReset[i] <= 0) {
+        const force = Math.max(0, 1200 - (b.vx * dx + b.vy * dy) / d)
         b.vx += (force * dx) / d
         b.vy += (force * dy) / d
-        b.kick = 0.038
-        this.hit('pop', i, 1, pan)
+        this.jetReset[i] = 0.22
+        this.hit('pop', i, 1, p, b.id)
       }
     }
-    if (b.y > 875 && b.y < 1010)
-      for (const f of this.flippers) {
-        const speed = edge(b, f.x, f.y, f.x2, f.y2, f.r, f.omega === 0 ? 0.55 : 0.88, 0.75, f)
-        if (speed > 360 && b.noise <= 0) {
-          b.noise = 0.035
-          this.hit('wall', 0, Math.min(1, speed / 2800), pan)
-        }
+    for (let i = 0; i < this.flippers.length; i++) {
+      const f = this.flippers[i]
+      if (Math.abs(b.y - f.y) > 106 || Math.abs(b.x - f.x) > 106) continue
+      const speed = edge(b, f.x, f.y, f.x2, f.y2, f.r, f.omega === 0 ? 0.55 : 0.88, 0.75, f)
+      if (speed > 85 && b.batTime <= 0) {
+        b.batTime = 0.03
+        this.hit('bat', i, clamp(speed / 2800), p, b.id)
       }
+    }
   }
 }

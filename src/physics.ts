@@ -2,6 +2,7 @@ import { clamp, contact, down, edge, normal, type Sphere } from './contact'
 import { deckContact } from './deck'
 import { makeBat, driveBat } from './flipper'
 import type { Hit } from './events'
+import { spinBall, type Orientation } from './orientation'
 import { Plunger } from './plunger'
 import { inDiverter, rampContact, rampField, ramps, updateDiverter, type RampState } from './ramps'
 import {
@@ -24,6 +25,7 @@ import {
 type Route = 'launch' | 'plunge' | 'west' | 'east' | 'westLap' | 'eastLap' | 'spill'
 export interface Ball extends Sphere, RampState {
   id: number
+  orientation?: Orientation
   waiting: boolean
   auto: boolean
   held: 'rack' | 'core' | 'dispatch' | 'hold' | null
@@ -38,6 +40,7 @@ export interface Ball extends Sphere, RampState {
 const rad = Math.PI / 180
 const pan = (x: number) => clamp((x - 288) / 288, -1, 1)
 const coreDuration = 4.5
+const dispatchDepth = 19
 // Clear plastic guards isolate the spaces behind the deck mechanisms.
 // Cut the guard down at actual overhead crossings, leaving a 3 mm bed
 // beneath each track. A wireform passing over one end of a long guide
@@ -127,17 +130,23 @@ function collide(a: Ball, b: Ball) {
   b.vz -= z * impulse
 }
 
-// Damped capture. A grazing hit can leave the field before the seat closes.
-// The socket physically locates the last millimetre once motion has died away.
+// Only the lock cups are surrounded by guides. The exposed poles lose
+// grip rapidly away from their faces, including when the ball is airborne.
+// Dispatch has a tall mouth but a shallow reach out into the left lane.
 function seat(b: Ball, socket: { x: number; y: number }, range: number, dt: number) {
   const x = socket.x - b.x,
     y = socket.y - b.y,
     d = Math.hypot(x, y)
-  if (d >= range) return false
-  const grip = dt * (1 - d / range)
+  const width = socket === dispatch ? dispatchDepth : range
+  const field =
+    socket === dispatch || socket === core
+      ? clamp(1 - (x * x + b.z * b.z - R * R) / (width * width) - (y / range) ** 2) ** 2
+      : 1 - d / range
+  if (!field) return false
+  const grip = dt * field
   b.vx += (x * 21000 - 250 * b.vx) * grip
   b.vy += (y * 21000 - 250 * b.vy) * grip
-  if (d > 1.2 || b.vx * b.vx + b.vy * b.vy > 120 * 120) return false
+  if (d > 1.2 || b.z > R + 1.2 || b.vx * b.vx + b.vy * b.vy + b.vz * b.vz > 120 * 120) return false
   b.x = socket.x
   b.y = socket.y
   b.z = R
@@ -220,8 +229,8 @@ export class Physics {
   private shooterBusy() {
     return this.balls.some((b) => (b.x > 564 && b.y > 205 && b.z < 33) || b.route === 'launch')
   }
-  get choosingRamp() {
-    return this.balls.some((b) => b.lift === 1) && !this.balls.some(inDiverter)
+  get gateBusy() {
+    return this.balls.some(inDiverter)
   }
   serve(auto = false) {
     if (this.disabled || this.pending + this.balls.length >= 3) return false
@@ -353,6 +362,7 @@ export class Physics {
       }
       if (fixed(b)) this.heldBall(b, dt)
       else this.move(b, dt)
+      spinBall(b, dt)
       if (b.y > 1116) {
         this.balls.splice(i, 1)
         this.hit('drain', 0, 1, pan(b.x), b.id)
@@ -435,18 +445,16 @@ export class Physics {
       }
     } else if (
       this.scoopReset <= 0 &&
-      b.x < 78 &&
-      b.y > 515 &&
-      b.y < 622 &&
+      b.x < dispatch.x + dispatchDepth &&
       !this.balls.some((o) => o.held === 'dispatch')
     ) {
-      if (this.capture(b, dispatch, 54, dt)) {
+      if (this.capture(b, dispatch, 33, dt)) {
         b.held = 'dispatch'
         b.release = 0.45
         this.hit('dispatch', 0, 1, pan(b.x), b.id)
       }
     } else if (this.coreReset <= 0 && Math.hypot(b.x - core.x, b.y - core.y) < core.r && !this.magnet) {
-      if (this.capture(b, core, core.r, dt)) {
+      if (this.capture(b, core, 26, dt)) {
         b.held = 'core'
         this.coreAngle = -49 * rad
         this.coreTime = coreDuration
@@ -592,14 +600,25 @@ export class Physics {
       } else if (kind === 'bank' && !this.disabled && b.switchTime <= 0) {
         b.switchTime = 0.04
         this.hit('bank', index, clamp(speed / 1250), p, b.id)
-      } else if (
-        ((kind === 'sling' && b.y < w.y2 - 4) || kind === 'zinger') &&
-        !this.disabled &&
-        b.kick <= 0
-      ) {
+      } else if ((kind === 'sling' || kind === 'zinger') && !this.disabled && b.kick <= 0) {
+        if (kind === 'sling') {
+          // Only the stretched rubber trips the leaf switch. The ends
+          // wrap around solid posts and cannot fire from the inlane.
+          const dx = w.x2 - w.x,
+            dy = w.y2 - w.y,
+            length = Math.hypot(dx, dy)
+          const sign = index ? -1 : 1
+          const along = ((b.x - w.x) * dx + (b.y - w.y) * dy) / length
+          const front = sign * ((b.x - w.x) * dy - (b.y - w.y) * dx)
+          if (front <= 0 || along < w.r || along > length - w.r) continue
+          const impulse = (sign * 1000) / length
+          b.vx += impulse * dy
+          b.vy -= impulse * dx
+        } else {
+          b.vx -= 1680
+          b.vy -= 400
+        }
         b.kick = 0.065
-        b.vx += kind === 'zinger' ? -1680 : index ? -880 : 880
-        b.vy -= kind === 'zinger' ? 400 : 475
         this.hit(kind, index, 1, p, b.id)
       } else if (b.noise <= 0 && speed > 320) {
         b.noise = 0.034

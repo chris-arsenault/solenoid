@@ -32,7 +32,7 @@ class Table {
   get magnet() {
     return this.cup >= 0
   }
-  choosingRamp = false
+  gateBusy = false
   get free() {
     return this.balls.filter((id) => !this.rack.has(id))
   }
@@ -232,31 +232,49 @@ it('sets up jets and the upper feed by plunge strength and never renews skill on
   expect(g.relay).toBe(2)
 })
 
-it('reads the flippers during a climb and fires only on a fresh two-button press', () => {
-  plunge()
-  p.send('lane', 0)
-  g.flip('right', true)
-  expect(p.divertEast).toBe(false)
-  p.choosingRamp = true
-  tick()
-  expect(p.divertEast).toBe(true)
-  g.flip('right', false)
-  expect(p.divertEast).toBe(false)
-  p.send('orbit', 1)
-  expect(p.divertEast).toBe(true)
+it('stores a route before the shot, once per sustained chord, through misses and awards', () => {
   g.flip('left', true)
-  expect(p.divertEast).toBe(false)
-  p.choosingRamp = false
   g.flip('right', true)
+  plunge()
+  tick(1)
+  expect(p.divertEast).toBe(false)
+  g.flip('right', false)
+  g.flip('right', true)
+  tick(0.45)
+  expect(p.divertEast).toBe(false)
+  tick(0.05 + 0.001)
+  tick(2)
+  expect(p.divertEast).toBe(true)
+  g.flip('left', false)
+  g.flip('right', false)
+  fire()
+  p.send('ramp', 0)
+  tick(6)
+  expect(p.divertEast).toBe(true)
+  g.flip('right', true)
+  g.flip('left', true)
+  tick(0.51)
+  p.send('orbit', 1)
+  expect(p.divertEast).toBe(false)
+  p.send('ramp', 1)
+  expect(p.divertEast).toBe(true)
+  p.send('divert', 1)
+  expect(p.divertEast).toBe(false)
+})
+
+it('fires only on a fresh chord and never reuses the fire buttons for the gate', () => {
+  plunge()
+  g.flip('left', true)
+  g.flip('right', true)
+  tick(0.25)
   p.send('core')
   g.flip('right', true)
+  tick(0.26)
   expect(p.magnet).toBe(true)
   g.flip('right', false)
   g.flip('right', true)
   expect(p.magnet).toBe(false)
-  p.send('ramp', 1)
-  expect(p.divertEast).toBe(true)
-  p.send('divert', 1)
+  tick(1)
   expect(p.divertEast).toBe(false)
 })
 
@@ -357,9 +375,8 @@ it('keeps one parked ball during In Phase and counts only a different ball at th
   p.send('orbit', 1)
   startPhase()
   expect(p.locked).toBe(1)
-  p.choosingRamp = true
   g.flip('right', true)
-  expect(g.choosingRamp).toBe(false)
+  expect(g.canSelectRoute).toBe(false)
   expect(p.rackOpen || p.divertEast).toBe(false)
   p.send('ramp', 0, 2)
   expect(g.pairTime).toBe(6)

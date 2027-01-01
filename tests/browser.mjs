@@ -61,8 +61,14 @@ try {
   await page.keyboard.down('ArrowRight')
   await page.keyboard.down('ArrowLeft')
   assert.equal(await page.locator('.banks .active').count(), 2)
+  await page.waitForFunction(
+    () => document.querySelector('#hint').textContent === 'Right ramp · Upper',
+    null,
+    { timeout: 2000 },
+  )
   await page.keyboard.up('ArrowLeft')
   await page.keyboard.up('ArrowRight')
+  await page.waitForFunction(() => document.querySelector('#hint').textContent.startsWith('Upper ·'))
   await page.waitForFunction(() => window.audible())
   await page.keyboard.press('p')
   await page.waitForFunction(() => !window.audible())
@@ -107,6 +113,11 @@ try {
   await touch('touchStart', [left])
   await touch('touchStart', [left, right])
   assert.equal(await page.locator('.banks .active').count(), 2)
+  await page.waitForFunction(
+    () => document.querySelector('#readout').textContent === 'RIGHT RAMP UPPER',
+    null,
+    { timeout: 2000 },
+  )
   await touch('touchEnd', [])
   await page.locator('.banks .active').first().waitFor({ state: 'hidden' })
   for (const [width, height] of [

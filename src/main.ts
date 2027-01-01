@@ -115,8 +115,7 @@ function action(source: string, name: string, down: boolean, at = performance.no
   }
   if (down && name.startsWith('nudge')) {
     game.nudge(name === 'nudgeL' ? -1 : name === 'nudgeR' ? 1 : 0)
-    if (!game.physics.ready)
-      canvas.animate([{ transform: 'translateY(-4px)' }, { transform: 'translateY(0)' }], 140)
+    if (!game.physics.ready) canvas.animate([{ translate: '0 -4px' }, { translate: '0 0' }], 140)
   }
   for (const btn of controls) if (btn.dataset.action === name) btn.classList.toggle('active', down)
 }
@@ -227,8 +226,11 @@ function cabinetHint() {
   if (game.physics.ready) return 'Hold both to plunge'
   if (game.physics.magnet) return 'Both flippers fire'
   if (game.mode === 'phase') return 'Pair the ramps'
-  if (game.choosingRamp) return 'Left lower · Right upper'
-  return 'Right ramp · Hold right for upper'
+  const exit = game.physics.upperRoute ? 'Upper' : 'Lower'
+  if (!game.canSelectRoute) return 'Right ramp · ' + exit
+  if (game.switchingRoute) return 'Switching ramp…'
+  if (game.left && game.right) return 'Right ramp · ' + exit
+  return exit + ' · Hold both to switch'
 }
 function display() {
   const p = game.physics

@@ -81,8 +81,9 @@ guide([564, 1085], [564, 221], [564, 313], [512, 470], [497, 525], [500, 568])
 rail('gate', 2, 0, [561, 145], [564, 221])
 rail('gate', 2, 1, [204, 70], [372, 70])
 rail('gate', 2, 2, [204, 70], [179, 15])
-guide([115, 465], [67, 300], ...bend([67, 181], [67, 70], [185, 70]), [204, 70], [204, 139])
-// Give weak plunges a downhill path from the merge into the right lane.
+// A weak orbit or plunge can run out of speed before reaching the
+// retractable bridge. Slope both fixed ledges into their outside lanes.
+guide([115, 465], [67, 300], ...bend([67, 181], [67, 70], [185, 70]), [204, 73], [204, 139])
 guide([461, 465], [509, 300], ...bend([509, 181], [509, 70], [391, 70]), [372, 73], [372, 139])
 for (const x of [260, 316]) guide([x, 70], [x, 139])
 
@@ -127,11 +128,19 @@ export const drops = walls.filter((w) => w.kind === 'drop')
 rubber([114, 753], [49, 768], [47, 844])
 rubber([462, 778], [529, 788], [529, 844])
 
+// Upper post, live nose and return post of the left sling. The shorter
+// face leaves a clear lane across the heels of the raised bats.
+export const slingCorners = [
+  [136, 813],
+  [174, 905],
+  [135, 886],
+] as const
 for (const i of [0, 1]) {
   const p = (x: number, y: number): Point => [i ? 576 - x : x, y]
   guide(p(47, 844), p(47, 921), p(76, 997), p(208, 1116))
   rubber(p(87, i ? 833 : 818), p(87, 863))
   guide(p(87, 863), p(87, 912), p(96, 934), p(119, 965), p(187, 994))
-  rail('sling', 7, i, p(136, 819), p(190, 930))
-  rail('rubber', 7, i, p(190, 930), p(135, 903), p(136, 819))
+  const [top, nose, back] = slingCorners.map(([x, y]) => p(x, y))
+  rail('sling', 7, i, top, nose)
+  rail('rubber', 7, i, nose, back, top)
 }

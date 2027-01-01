@@ -101,43 +101,41 @@ it('latches the selected fork through an occupied crossing and feeds the upper f
   expect(events.filter((e) => e === 'gate1')).toHaveLength(2)
 })
 
-it('reads the flippers on the climb and locks the chosen route until steel clears the blade', () => {
-  for (const upper of [false, true]) {
-    const events: string[] = []
-    const g = new Game((name, _s, _pan, index) => events.push(name + index))
-    const p = g.physics
-    const b = p.balls[0]
-    approach(b, 1)
-    const until = (condition: () => boolean) => {
-      for (let i = 0; i < 2000 && !condition(); i++) g.step(0.001)
-      expect(condition()).toBe(true)
-    }
-    const side = upper ? 'right' : 'left'
-    expect(g.choosingRamp).toBe(false)
-    until(() => g.choosingRamp)
-    g.flip(side, true)
-    until(() => !g.choosingRamp)
-    expect(p.upperRoute).toBe(upper)
-    g.flip(side, false)
-    g.flip(upper ? 'left' : 'right', true)
-    until(() => events.includes('ramp1'))
-    expect(p.upperRoute).toBe(upper)
-    g.flip(upper ? 'left' : 'right', false)
-    until(() => events.includes(upper ? 'divert1' : 'inlane1'))
-    expect(events.includes('divert1')).toBe(upper)
-    until(() => !p.upperRoute)
+it('keeps a preselection through a rollback and locks it through the physical fork', () => {
+  const events: string[] = []
+  const g = new Game((name, _s, _pan, index) => events.push(name + index))
+  const p = g.physics
+  const b = p.balls[0]
+  const until = (condition: () => boolean) => {
+    for (let i = 0; i < 2000 && !condition(); i++) g.step(0.001)
+    expect(condition()).toBe(true)
   }
+  Object.assign(b, { waiting: false, x: 288, y: 650 })
+  g.flip('left', true)
+  g.flip('right', true)
+  until(() => p.upperRoute)
+  g.flip('left', false)
+  g.flip('right', false)
+  approach(b, 1, 850)
+  until(() => b.y > 500)
+  expect(events).not.toContain('ramp1')
+  expect(p.upperRoute).toBe(true)
+  Object.assign(b, { vz: 0, wx: 0, wy: 0, wz: 0 })
+  approach(b, 1)
+  until(() => events.includes('ramp1'))
+  expect(g.canSelectRoute).toBe(false)
+  expect(p.upperRoute).toBe(true)
+  until(() => events.includes('divert1'))
+  until(() => !p.upperRoute)
 })
 
 it('can throw the blade above ground-level traffic without touching it', () => {
-  const game = new Game(() => {})
-  const p = game.physics
+  const p = new Physics(() => {})
+  p.serve()
   const b = p.balls[0]
   Object.assign(b, { waiting: false, x: 525, y: 260, vy: -1200 })
-  p.serve()
-  approach(p.balls[1], 1)
-  game.flip('right', true)
-  for (let i = 0; i < 12; i++) game.step(0.001)
+  p.divertEast = true
+  for (let i = 0; i < 12; i++) p.step(0.001, false, true)
   expect(p.upperRoute).toBe(true)
   expect(b.vx).toBe(0)
   expect(b.vy).toBeLessThan(-1100)

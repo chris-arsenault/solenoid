@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { Game } from '../src/game'
 
-function transferToRightRamp() {
+function transferToRightRamp(upper = false) {
   // A cabinet input replay. Keep the real rules, timing, ball and hardware
   // connected from the moment the player lets go of the plunger.
   const ramps: number[] = []
@@ -26,7 +26,14 @@ function transferToRightRamp() {
 
   game.launch(0.65)
   wait(2566)
-  press('right', 5400) // Hold through Dispatch's ejection and catch on the lower bat.
+  game.flip('right', true) // Hold through Dispatch's ejection and catch on the lower bat.
+  wait(3800)
+  if (upper)
+    press('left', 600) // Switch from a cradle, well before either ramp shot.
+  else wait(600)
+  wait(1000)
+  game.flip('right', false)
+  expect(game.physics.upperRoute).toBe(upper)
   expect(game.relay).toBe(2)
   expect(game.score).toBe(141000)
 
@@ -38,11 +45,9 @@ function transferToRightRamp() {
   return { game, wait, press, ramps, returnTo }
 }
 
-it('uses the right flipper first to divert the shot and then to complete Relay', () => {
-  const { game, wait, press, ramps } = transferToRightRamp()
-  wait(250)
-  expect(game.choosingRamp).toBe(true)
-  press('right', 400)
+it('selects Upper seconds ahead of the shot, then completes Relay', () => {
+  const { game, wait, press, ramps } = transferToRightRamp(true)
+  wait(650)
   expect(game.physics.upperRoute).toBe(true)
   wait(660)
   press('right', 80)
@@ -68,7 +73,7 @@ it('links a soft plunge, upper delivery, four transfers and an aimed bank on one
   expect(game.peakTime).toBeGreaterThan(0)
 
   press('right', 2600)
-  wait(743)
+  wait(632)
   press('right', 80)
   wait(208)
   expect(game.physics.magnet).toBe(true)

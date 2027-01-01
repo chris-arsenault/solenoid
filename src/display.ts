@@ -1,4 +1,5 @@
 import type { Game } from './game'
+import { nextSeal } from './objective'
 import type { Cue } from './events'
 
 // Dots in the two margins of the score window. Four districts of windows
@@ -65,19 +66,35 @@ export function readout(g: Game) {
   const p = g.physics
   if (g.gameOver) return 'BOTH FLIPS TO REPLAY'
   if (g.tilted) return 'BONUS FORFEITED'
+  if (g.switchingRoute) return 'HOLD BOTH 0.5S TO SWITCH'
+  if (g.left && g.right && g.canSelectRoute) return 'RIGHT RAMP ' + (p.upperRoute ? 'UPPER' : 'LOWER')
   if (g.message) return g.message
   if (p.magnet) return g.calledBank < 0 ? 'FIRE WHEN GREEN' : 'BOTH FLIPS TO FIRE'
   if (p.ready) return 'FLIP TO MOVE STAR'
   if (g.pairTime) return 'OTHER RAMP  ' + (g.pairs === 0 ? '300K' : g.pairs === 1 ? '500K' : '400K')
   if (g.lastChance) return 'JACKPOT  ' + g.pot / 1000 + 'K'
-  if (g.peakTime) return 'PEAK LOAD  ' + Math.ceil(g.peakValue / 1000) + 'K'
   if (g.mode === 'surge')
     return (
       (g.superSide >= 0 ? 'SUPER  ' : 'JACKPOT  ') + ((g.superSide >= 0 ? 3 : 1) * g.pot) / 1000 + 'K'
     )
   if (g.mode === 'phase') return 'PAIRS  ' + g.pairs
   if (g.mode === 'black') return 'RESTORE CITY POWER'
+  if (g.mode === 'victory') return 'VICTORY MULTIBALL'
+  if (g.blackReady) return 'ALL FOUR SEALS LIT'
+  if (g.peakTime) return 'RIGHT ORBIT  ' + Math.ceil(g.peakValue / 1000) + 'K'
+  if (g.phaseReady) return 'DISPATCH FOR 2 BALLS'
+  if (p.spillEast) return 'RIGHT ORBIT TO JETS'
   if (g.save > 0) return 'BALL SAVE  ' + Math.ceil(g.save) + ' SEC'
   if (g.comboTime) return 'TRANSFER  ' + g.comboTime.toFixed(1) + ' SEC'
-  return 'LOCKS ' + p.locked + '/2    SEALS ' + g.seals.filter(Boolean).length + '/4'
+  const total = '   SEALS ' + g.seals.filter(Boolean).length + '/4'
+  switch (nextSeal(g)) {
+    case 'HYDRO':
+      return 'HYDRO ' + g.hydro + '/4' + total
+    case 'RELAY':
+      return 'RELAY ' + g.relay + '/4' + total
+    case 'GRID':
+      return 'GRID ' + g.transformers.filter(Boolean).length + '/2' + total
+    default:
+      return 'LOCKS ' + p.locked + '/2' + total
+  }
 }

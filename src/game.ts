@@ -1,11 +1,11 @@
 import type { Cue, Play, Switch } from './events'
+import { nextSeal, repairs } from './objective'
 import { Physics } from './physics'
 
 type Mode = 'single' | 'phase' | 'surge' | 'black' | 'victory'
 type Shot = 'orbit' | 'ramp' | 'dispatch'
 type Attempt = 'upper' | 'cross' | 'fire' | 'opening' | 'super' | 'strike'
 const leftRight = ['LEFT', 'RIGHT']
-const repairs = ['HYDRO', 'RELAY', 'GRID', 'SURGE']
 const points: Partial<Record<Switch, number>> = {
   sling: 250,
   spinner: 2500,
@@ -68,6 +68,8 @@ export class Game {
   private shake = 0
   private reserveUsed = false
   private upper = false
+  private selectedRoute: boolean | null = null
+  private switchTime = 0
   private chain = 0
   private heldId = -1
   private cooldown = 0
@@ -115,6 +117,8 @@ export class Game {
     this.shake = this.bonus = this.save = this.comboTime = this.lastChance = 0
     this.chain = this.cooldown = this.peakTime = this.peakValue = this.pairTime = 0
     this.upper = this.multiSave = false
+    this.selectedRoute = null
+    this.switchTime = 0
     this.heldId = -1
     this.attempts.clear()
     this.bonusX = 1
@@ -154,8 +158,13 @@ export class Game {
     return this.mode !== 'phase' && !this.cooldown && !this.tilted && !this.gameOver
   }
 
-  get choosingRamp() {
-    return this.gateEnabled && !this.physics.magnet && this.physics.choosingRamp
+  get canSelectRoute() {
+    const p = this.physics
+    return this.gateEnabled && !p.ready && !p.magnet && !p.gateBusy && p.live > 0
+  }
+
+  get switchingRoute() {
+    return this.switchTime > 0
   }
 
   private equipment() {
@@ -163,10 +172,7 @@ export class Game {
     const spare = this.freePlay && p.locked < 2
     p.rackOpen = spare && p.drops.every(Boolean)
     p.spillEast = spare && this.charge === 8 && !this.dispatchReady
-    // The ramp entrance switch enables the cabinet buttons until steel
-    // reaches the blade. With neither pressed the earned route stands.
-    p.divertEast =
-      this.choosingRamp && this.left !== this.right ? this.right : this.upper && this.gateEnabled
+    p.divertEast = this.gateEnabled && (this.selectedRoute ?? this.upper)
     p.captureRamp =
       this.mode === 'phase' &&
       !this.cooldown &&
@@ -196,7 +202,6 @@ export class Game {
       const aim = this.calledBank
       return aim >= 0 ? 'FIRE AT ' + leftRight[aim] + ' GRID' : 'BOTH FLIPS TO FIRE'
     }
-    if (this.choosingRamp) return 'L LOWER    R UPPER'
     if (this.pairTime) return leftRight[1 - p.holdSide] + ' RAMP TO PAIR'
     if (this.blackReady) return 'CORE FOR BLACK START'
     if (this.mode === 'black') {
@@ -215,21 +220,30 @@ export class Game {
     }
     if (this.relayTime) return 'RIGHT FLIP > DISPATCH'
     if (this.mode === 'phase') return 'SHOOT EITHER RAMP'
-    if (p.locked === 2) return 'CORE FOR SURGE'
-    if (this.phaseReady) return 'SHOOT DISPATCH FOR 2'
-    if (p.rackOpen) return 'SHOOT LOCK ' + (p.locked + 1)
-    if (p.spillEast) return 'RIGHT ORBIT TO JETS'
-    if (this.peakTime) return 'RIGHT ORBIT FOR PEAK'
-    if (p.divertEast) return 'RIGHT RAMP TO UPPER'
-    if (this.hydro && !this.seals[0]) return leftRight[this.hydroNext] + ' RAMP FOR HYDRO'
-    if (this.transformers.includes(true) && !this.seals[2])
-      return 'CORE > ' + leftRight[this.transformers.indexOf(false)] + ' GRID'
-    if (this.relay && !this.seals[1]) return 'LEFT ORBIT TO UPPER'
-    return 'DROP FUSES OR HIT RAMPS'
+    if (this.mode === 'victory') return 'CITY RESTORED'
+    switch (nextSeal(this)) {
+      case 'HYDRO':
+        return this.hydro ? leftRight[this.hydroNext] + ' RAMP FOR HYDRO' : 'ALTERNATE RAMPS'
+      case 'RELAY':
+        return p.divertEast ? 'RIGHT RAMP TO UPPER' : 'LEFT ORBIT TO UPPER'
+      case 'GRID':
+        return this.transformers.includes(true)
+          ? 'CORE > ' + leftRight[this.transformers.indexOf(false)] + ' GRID'
+          : 'CORE > EITHER GRID'
+      case 'SURGE':
+        if (p.locked === 2) return 'CORE FOR SURGE'
+        if (p.rackOpen) return 'SHOOT LOCK ' + (p.locked + 1) + '/2'
+        return 'DROP FUSES  ' + p.drops.filter(Boolean).length + '/3'
+      default:
+        return 'ALL SEALS LIT'
+    }
   }
 
   flip(side: 'left' | 'right', down: boolean) {
     if (down && !this[side] && !this.gameOver && !this.tilted) {
+      // Arm on a fresh chord only. A plunger pull or Core fire must never
+      // become a route change while the player keeps holding both buttons.
+      if (this[side === 'left' ? 'right' : 'left'] && this.canSelectRoute) this.switchTime = 0.5
       if (this.physics.ready && this.skill >= 0)
         this.skill = (this.skill + (side === 'left' ? 2 : 1)) % 3
       else if (this.physics.magnet && this[side === 'left' ? 'right' : 'left']) this.physics.fire()
@@ -237,7 +251,7 @@ export class Game {
       else this.lanes.unshift(this.lanes.pop()!)
     }
     this[side] = down
-    if (this.choosingRamp) this.equipment()
+    if (!down) this.switchTime = 0
   }
 
   launch(power: number) {
@@ -277,6 +291,14 @@ export class Game {
     // Start protection at capture, run its clock only once all initial feeds have arrived.
     if (!this.opening && !this.releasing && !this.initialFeeds) this.save = Math.max(0, this.save - dt)
     this.equipment()
+    if (this.switchTime) {
+      if (!this.canSelectRoute) this.switchTime = 0
+      else if ((this.switchTime -= dt) <= 0) {
+        this.switchTime = 0
+        this.selectedRoute = !this.physics.divertEast
+        this.equipment()
+      }
+    }
     this.physics.step(dt, this.left, this.right)
     // Reconcile serves only after all contacts and simultaneous drains finish.
     if (this.drains || (this.tilted && !this.physics.live)) this.resolveDrains()
@@ -615,6 +637,9 @@ export class Game {
     if (type === 'kickback') this.physics.kickback = false
     if (type === 'core') this.startCoreMode()
     if (type === 'fire') this.fired(id, index === 1)
+    // The crest switch sits inside the blade interlock. A rollback before
+    // the switch preserves the choice, and the motor waits for clearance.
+    if (type === 'ramp' && index === 1 && this.gateEnabled) this.selectedRoute = null
     if (type === 'upper' || type === 'divert' || (type === 'orbit' && index === 0)) {
       if (type === 'upper') this.skill = -1
       if (type === 'divert') this.upper = false

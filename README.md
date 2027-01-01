@@ -4,13 +4,15 @@ A lightning storm has knocked out the power station. Repair Hydro, Relay and Gri
 
 A game has three paid turns and can earn one reserve ball. Restored sectors, progress on unfinished repairs, locked balls and lit protection carry over. The machine keeps your high score and sound preference in this browser.
 
+Follow the numbered lamps above the slings. **Light 4 seals → Shoot Core → Restore power.** The four badges show which repairs you’ve made. The flashing shot and display suggest where to aim next. You can earn the seals in any order.
+
 ## Controls
 
 | Action | Keyboard | Touch or mouse |
 | --- | --- | --- |
 | Pull the spring | Hold both flippers or ↓, then release | Hold both flippers or drag down the shooter |
 | Left / right flippers | ← / →, Shift keys or A / D | Press either side of the table or the cabinet buttons |
-| Choose the right ramp exit | Hold left for lower, right for upper | Hold the same side during the climb |
+| Choose the right ramp exit | Hold both for ½ second before shooting | Hold both sides for ½ second before shooting |
 | Fire the Core | Press both flippers | Press both sides together |
 | Nudge | ↑, Z for left, X for right | Press Nudge |
 | Pause | P or Escape | Press Pause |
@@ -46,7 +48,7 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 
 **Relay.** Feed the high right flipper from the left orbit or the right ramp. Flip right as the ball reaches the high bat to shoot across to Dispatch. Dispatch kicks the ball toward the lower right flipper.
 
-**Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. Hold one flipper as the ball climbs to override the lit route for that crossing. Hold left for LOWER or right for UPPER. Release as the ball enters the fork. The blade locks until the ball clears it. In Phase keeps the gate on LOWER. When the Core holds a ball, press both flippers to fire.
+**Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. To override that route, hold both flippers for half a second before shooting. Release either flipper and take as long as you like to aim. The selection survives misses and rollbacks until the next right ramp crest. Hold both again to change it. The blade locks until the ball clears it. In Phase keeps the gate on LOWER. When the Core holds a ball, press both flippers to fire.
 
 **Grid.** Watch the Core sweep. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
 
@@ -81,7 +83,8 @@ The browser check serves the production build under `/solenoid/` and checks actu
 
 ## Inside the cabinet
 
-- [Table geometry](src/table.ts) and [elevated tracks](src/ramps.ts) supply both collision and drawing data. Coordinates are millimetres, X right, Y downhill and Z normal to a 6.5° deck. The camera is fixed.
+- [Table geometry](src/table.ts) and [elevated tracks](src/ramps.ts) supply both collision and drawing data. Coordinates are millimetres, X right, Y downhill and Z normal to a 6.5° deck. The fixed camera looks down over the flippers. Ramps, supports, flippers and their shadows use projected heights.
+- The [steel renderer](src/steel.ts) shades a sphere from the cabinet lights and a reflection of the static playfield. The engraved bands follow the ball’s [physical rotation](src/orientation.ts), including skids and changes of axis.
 - [Physics](src/physics.ts) advances one millisecond at a time. [Contact impulses](src/contact.ts) account for spin, surface motion and friction. The flippers accelerate through their stroke. Raised runs use sloping surfaces, guard wires, gravity, speed-sensitive brakes and a physical fork.
 - [Flippers](src/flipper.ts) model the rotating inertia of each bat and linkage, coil current, hold torque, return spring and end stops. Impact changes the bat’s angular velocity and the steel’s motion and spin. The [plunger](src/plunger.ts) accelerates a 105 g shaft into an 80 g ball. A weak return can compress the spring again.
 - [Deck contact](src/deck.ts) includes rolling resistance, a shallow bow in the wood and local slopes at four lamp inserts. A ramp magnet pulls on the moving ball as its coil energizes. The ball can escape, get knocked loose or settle and roll away when current decays.

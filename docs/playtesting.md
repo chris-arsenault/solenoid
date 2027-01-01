@@ -2,7 +2,41 @@
 
 These results come from scripted input, including two runs in the browser from a fresh game. The tests exercise timing, reachability and reliability. Human learning time, reaction to the sound mix and play on physical phones remain open.
 
-## Flipper controls and physical mechanisms
+## Shot flow, instructions and perspective
+
+The numbered lamps in the middle show the long goal. Read across the four badges to see which repairs are still open. A pulsing arrow and the first display line call a useful shot. The second line reports progress or a limited-time opportunity. This division draws on the [seven modes around the Enterprise on Williams’ 1993 playfield](https://pinballrebel.com/game/pins/sttng2/star_trek_the_next_generation_pinball_2.htm) and [Sega’s 1997 beginner instructions, page 1](https://www.pinballrebel.com/pinball/cards/Sega/Sega_Starship_Troopers_755-5159-XX.pdf#page=1), which point players toward flashing shots and the dot display. The three steps are Solenoid’s own wording.
+
+The [cabinet replay](../tests/play.test.ts) selects Upper from a right cradle by holding both buttons for 600 ms. It releases the left button, waits a second, releases the right and shoots the left ramp before taking the right one. The [fork tests](../tests/ramps.test.ts) also check a rollback, traffic below the blade and the motor interlock. Keyboard and two-finger selection run against the built site in the [browser test](../tests/browser.mjs).
+
+### Matched games
+
+The same 160 seeds ran on the previous table and this revision. The controller sampled ball positions every 12 ms, scheduled flipper presses with a random 6–175 ms delay and held for about 84 ms. It fired the Core after a random wait. All games finished. Rates use total simulated minutes, since the two runs lasted 366.2 and 313.7 minutes respectively.
+
+| Event per minute | Before | Current |
+| --- | ---: | ---: |
+| Left Dispatch catch | 5.68 | 2.57 |
+| Core catch | 3.32 | 2.11 |
+| Sling kick | 25.53 | 11.15 |
+| Left lower bat contact | 11.49 | 20.03 |
+| Right lower bat contact | 19.28 | 20.60 |
+
+Median game length fell from 129 to 106 seconds. Hydro completions rose from 39 to 60 games and Surge starts from 9 to 25. Fewer games completed Relay (14 to 10) or Grid (82 to 52), and In Phase starts fell from 68 games to 14. These are untargeted reactions. The controller never held both flippers long enough to preselect a ramp.
+
+### Ramp poles and rolling steel
+
+Of 5,330 inlane feed and flip combinations, 136 made the opposite ramp with In Phase magnets enabled. On the west ramp 13 of 71 continued past the pole. On the east ramp 7 of 65 continued. The [magnet tests](../tests/magnets.test.ts) reproduce a catch and an escape from the same feed on each side. Across 1,470 staged two-ball trials, both shots scored their ramp once each. All 270 controlled approaches in the 2.2–2.6 m/s group paired. On 30 simultaneous or staggered 3.6 m/s approaches both balls ran through without a pair.
+
+The [rotation tests](../tests/steel.test.ts) cover sliding, airborne spin and changes of axis. In a staged Chromium frame a stationary sphere changed 399 red-channel samples by more than ten levels after a quarter turn, and zero after a full turn. Visual review checked ten positions at 1440 × 900 and 390 × 844, including steel under the wireforms. Only the structure directly across the ball fades.
+
+### Cabinet replays
+
+The first desktop attempt using a Node-generated trajectory diverged at the fifth score check. The production runs below use reference controls found in Chromium with the same two-button plunge as the cabinet. The search can look ahead and choose millisecond inputs. The replays send only flipper key events on a controlled clock. Audio runs separately in the real-time browser test.
+
+The desktop game matched 47 score checks and reached City Restored at 9,592,000 after Surge and a Super Jackpot. The portrait game matched 56 checks, started In Phase four times, made six pairs and earned the reserve ball. Its final checkpoint was 4,003,880 with the ball still live.
+
+## Previous flipper and plunger pass
+
+The following results predate route preselection, the narrower pole faces and the new sling geometry.
 
 Two fresh production runs in Chromium used only the left and right flipper keys, including pulling the shooter and firing the Core. Both used a controlled clock. A desktop run restored the city with 12,972,250 points and matched 46 score checkpoints. A portrait run started In Phase three times, earned a reserve and matched all 54 Chromium reference scores. The [shorter automated replay](../tests/play.test.ts) links a soft plunge, an upper delivery, a cradle, four alternating ramp shots and a fired bank.
 
@@ -10,7 +44,7 @@ The long portrait run first diverged from the Node reference at score checkpoint
 
 - The [flipper tests](../tests/flipper.test.ts) check coil rise and hold, recoil, angular momentum and backspin. A sweep from each inlane at 575 mm/s found shots for both ramps, both orbits, the Core, drops and the jet passage.
 - The [plunger tests](../tests/plunger.test.ts) check stroke time, spring work, recoil, automatic feeds and marginal shots. All 1,401 integer millisecond holds from zero to full draw either entered play or returned to the shooter. The power guide is approximate.
-- The [ramp tests](../tests/ramps.test.ts) send the same approach down either branch by holding a flipper during the climb. The [magnet tests](../tests/magnets.test.ts) exercise field buildup, escape, knockout and simultaneous arrivals. A sweep of 2,100 entries included 1,640 captures, 391 escapes and 69 shots that never reached the magnet. After release, each ball that reached the field passed its inlane with one ramp credit.
+- The previous ramp tests selected a branch during the climb. Magnet checks covered field buildup, escape, knockout and simultaneous arrivals. A sweep of 2,100 entries included 1,640 captures, 391 escapes and 69 shots that never reached the magnet. After release, each ball that reached the field passed its inlane with one ramp credit.
 - All 600 simulated games reached game over. The run included 200 games with no flips and two groups of 200 with randomized reactions. In Phase started in 140 games and Surge in 33. Six games reached Black Start and two restored the city. These are automated stress results.
 
 ## Earlier cabinet tests

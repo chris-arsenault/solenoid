@@ -100,6 +100,9 @@ function makeRamp(east: boolean) {
     // the first turn. The mouth is open over its full height.
     roofSlope: (glass - (bend[0].z + 38)) / (rise[0].y - bend[0].y),
     magnet,
+    // The shallower west turn keeps the ball closer to the pole. Use a
+    // narrower pole piece there so an energetic transfer can still run on.
+    poleRadius: east ? 9.25 : 8.75,
     fork,
     upper,
     brake: lip[2],
@@ -238,15 +241,17 @@ function brake(b: Ball, dt: number, k: number, prevY: number, start: number, end
 }
 
 // A pole beneath the rail pulls the steel down and toward its center.
-// The field falls off smoothly over 20 mm of travel along the track,
-// sooner for airborne steel. Eddy losses bleed off speed and spin. Apply
-// this before surface contact so the rail carries the extra normal load.
-function attract(b: Ball, pole: Section, current: number, dt: number) {
+// Late current buildup, lateral error and air under the ball all
+// reduce the available braking distance.
+// Eddy losses bleed off speed and spin. Resolve the pull before surface
+// contact so the rail carries the extra normal load.
+function attract(b: Ball, ramp: (typeof ramps)[number], current: number, dt: number) {
+  const { magnet: pole, poleRadius } = ramp
   const x = pole.x - b.x,
     y = pole.y - b.y,
     z = pole.z - b.z
   const distance = x * x + y * y + z * z
-  const field = (current * clamp(1 - (distance - R * R) / (20 * 20))) ** 2
+  const field = (current * clamp(1 - (distance - R * R) / (poleRadius * poleRadius))) ** 2
   if (!field) return false
   const pull = 2800 * field * dt
   const drag = Math.exp(-64 * field * dt)
@@ -271,8 +276,9 @@ export function rampField(b: Ball, dt: number, machine: Physics) {
   // Rise and decay of the coil current. Force scales with its square.
   const tau = powered ? 0.006 : 0.003
   coil.current += (Number(powered) - coil.current) * (1 - Math.exp(-dt / tau))
-  const m = ramps[coil.side].magnet
-  const inside = attract(b, m, coil.current, dt)
+  const ramp = ramps[coil.side]
+  const m = ramp.magnet
+  const inside = attract(b, ramp, coil.current, dt)
   if (!inside || coil.current < 0.001) b.pole = undefined
   if (coil.reported) {
     if (held && (!inside || !powered)) machine.releaseHolds()

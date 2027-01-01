@@ -81,12 +81,12 @@ it('credits the route actually taken by an east shot and rejects an entrance rol
 // Time from the real return, including releasing and re-pressing the right
 // button after the west orbit. Verify a window, not just a lucky 1 ms hit.
 it('feeds Dispatch from a soft plunge, west loop and east diverter, then cradles the eject', () => {
-  for (const [route, delay] of [
-    ['upper0', 195],
-    ['orbit0', 94],
-    ['divert1', 143],
+  for (const [route, early, late] of [
+    ['upper0', 191, 199],
+    ['orbit0', 90, 97],
+    ['divert1', 140, 146],
   ] as const) {
-    for (const offset of [-4, 0, 4]) {
+    for (let delay = early; delay <= late; delay++) {
       const { p, feed, hits, tick, until } = machine()
       if (route === 'upper0') {
         p.serve()
@@ -98,13 +98,65 @@ it('feeds Dispatch from a soft plunge, west loop and east diverter, then cradles
       }
       const b = p.balls[0]
       until(() => hits.includes(route) && b.y >= 470)
-      tick(delay + offset)
+      tick(delay)
       tick(4200, false, true)
       expect(hits.indexOf('bat2')).toBeGreaterThan(hits.indexOf(route))
       expect(hits.indexOf('dispatch0')).toBeGreaterThan(hits.indexOf('bat2'))
       expect(Math.hypot(b.x - 389, b.y - 1002)).toBeLessThan(33)
       if (route === 'upper0') expect(hits.some((h) => h.startsWith('orbit'))).toBe(false)
     }
+  }
+})
+
+it('bends a skim along the Dispatch lip without pulling it out of the left lane', () => {
+  const { add, tick, hits } = machine()
+  const b = add(70, 535, 0, 1200)
+  tick(48)
+  expect(b.vx).toBeLessThan(0)
+  expect(b.vy).toBeGreaterThan(1000)
+  tick(120)
+  expect(b.y).toBeGreaterThan(640)
+  expect(hits).not.toContain('dispatch0')
+})
+
+it('waits for airborne steel to settle into the Core before closing the switch', () => {
+  const { add, tick, hits } = machine()
+  const b = add(core.x, core.y, 0, 0, R + 10)
+  tick(25)
+  expect(b.z).toBeGreaterThan(R + 5)
+  expect(b.vz).toBeLessThan(0)
+  expect(hits).not.toContain('core0')
+  tick(120)
+  expect(hits).toContain('core0')
+})
+
+it('deflects a shot off either Core shoulder without closing the socket', () => {
+  for (const side of [-1, 1]) {
+    const { add, tick, hits } = machine()
+    const b = add(core.x + side * 35, 526, 0, -2000)
+    tick(120)
+    expect(hits).toContain('wall0')
+    expect(hits).not.toContain('core0')
+    expect(b.vy).toBeGreaterThan(500)
+  }
+})
+
+it('leaves room for a cross-table pass above either raised bat while the sling face stays live', () => {
+  for (const side of [0, 1]) {
+    const sign = side ? -1 : 1
+    const pass = machine()
+    const b = pass.add(288 - sign * 8, 930, -sign * 1400)
+    pass.tick(140, !side, !!side)
+    expect(sign * (288 - b.x)).toBeGreaterThan(145)
+    expect(pass.hits).not.toContain('sling' + side)
+    expect(pass.hits).not.toContain('bat' + side)
+
+    const face = machine()
+    const c = face.add(288 - sign * 8, 853, -sign * 1400)
+    face.tick(140)
+    expect(face.hits).toContain('sling' + side)
+    expect(c.vx * sign).toBeGreaterThan(1400)
+    expect(c.vy).toBeLessThan(-700)
   }
 })
 
@@ -225,6 +277,13 @@ it('withdraws the bridge when multiball traffic loses its momentum', () => {
   tick(370)
   expect(hits.filter((h) => h.startsWith('lane'))).toHaveLength(2)
   expect(hits).not.toContain('spill1')
+})
+
+it('rolls off the fixed left approach even when a weak orbit stops short of the bridge', () => {
+  const { add, tick, hits } = machine()
+  add(195, 53)
+  tick(1200)
+  expect(hits).toContain('lane0')
 })
 
 it('lets the Core coil reset after firing into two approaching balls', () => {

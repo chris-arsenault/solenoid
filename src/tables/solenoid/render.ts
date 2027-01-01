@@ -1362,6 +1362,7 @@ export async function createView(canvas: HTMLCanvasElement) {
   ])
   function surface(sheet: HTMLCanvasElement, alpha = true) {
     c = sheet.getContext('2d', { alpha })!
+    c.setTransform(1, 0, 0, 1, 0, 0)
     c.scale(canvas.width / width, canvas.height / length)
     c.lineCap = 'round'
     c.lineJoin = 'round'

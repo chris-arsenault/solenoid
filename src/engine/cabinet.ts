@@ -17,6 +17,7 @@ interface AudioControls {
   unlock(): Promise<void>
   setMuted(value: boolean): void
   setPaused(value: boolean): void
+  dispose?(): void
 }
 
 const keys: Record<string, string> = {
@@ -43,22 +44,33 @@ export class Cabinet {
   spring = 0
   pulling: 'both' | 'shooter' | null = null
   best = 0
+  private stopHandle?: () => void
+  private active = true
 
-  constructor(readonly name: string) {}
+  constructor(
+    readonly name: string,
+    private readonly sharedPrefix = name,
+  ) {}
 
-  private read(key: string) {
+  private read(key: string, shared = false) {
     try {
-      return Number(localStorage.getItem(this.name + ':' + key)) || 0
+      return Number(localStorage.getItem((shared ? this.sharedPrefix : this.name) + ':' + key)) || 0
     } catch {
       return 0
     }
   }
-  private write(key: string, value: number) {
+  private write(key: string, value: number, shared = false) {
     try {
-      localStorage.setItem(this.name + ':' + key, String(value))
+      localStorage.setItem((shared ? this.sharedPrefix : this.name) + ':' + key, String(value))
     } catch {
       /* A private browser can still play. */
     }
+  }
+
+  stop() {
+    this.active = false
+    this.stopHandle?.()
+    this.stopHandle = undefined
   }
 
   async run<T extends Machine>(
@@ -67,13 +79,28 @@ export class Cabinet {
     createView: (canvas: HTMLCanvasElement) => Promise<(game: T, clock: number, spring: number) => void>,
     display: (game: T, cabinet: Cabinet) => void,
   ) {
+    this.stop()
+    this.active = true
+    this.clock = 0
+    this.paused = false
+    this.spring = 0
+    this.pulling = null
     const canvas = document.querySelector<HTMLCanvasElement>('#field')!
     this.best = this.read('best')
-    const advance = this.bindControls(game, sound, canvas)
+    const events = new AbortController()
+    const advance = this.bindControls(game, sound, canvas, events.signal)
     const view = createView(canvas)
     sound.prepare()
+    let raf = 0
+    this.stopHandle = () => {
+      cancelAnimationFrame(raf)
+      events.abort()
+      sound.dispose?.()
+    }
     const draw = await view
+    if (!this.active) return
     const frame = (now: number) => {
+      if (!this.active) return
       advance(now)
       if (game.gameOver && game.score > this.best) {
         this.best = game.score
@@ -83,15 +110,21 @@ export class Cabinet {
       display(game, this)
       sound.update(game)
       if (!this.paused) draw(game, this.clock, this.spring)
-      requestAnimationFrame(frame)
+      raf = requestAnimationFrame(frame)
     }
-    requestAnimationFrame(frame)
+    raf = requestAnimationFrame(frame)
   }
 
-  private bindControls(game: Machine, sound: AudioControls, canvas: HTMLCanvasElement) {
+  private bindControls(
+    game: Machine,
+    sound: AudioControls,
+    canvas: HTMLCanvasElement,
+    signal: AbortSignal,
+  ) {
     const dialog = document.querySelector('dialog')!
     const cover = document.querySelector<HTMLElement>('.covered')!
-    let muted = !!this.read('muted')
+    cover.hidden = true
+    let muted = !!this.read('muted', true)
     let last = performance.now()
     let remainder = 0
     let pullStart = 0
@@ -101,6 +134,7 @@ export class Cabinet {
     let drag: number | null = null
     const held = new Map<string, string>()
     const controls = [...document.querySelectorAll<HTMLButtonElement>('[data-action]')]
+    controls.forEach((el) => el.classList.remove('active'))
 
     function updateSoundButton() {
       sound.setMuted(muted)
@@ -190,78 +224,123 @@ export class Cabinet {
         .querySelector('#pause-icon')!
         .setAttribute('d', value ? 'M7 5v14l10-7z' : 'M7 5v14M16 5v14')
     }
-    window.addEventListener('keydown', (event) => {
-      if (dialog.open || event.altKey || event.metaKey || event.ctrlKey) return
-      const name = keys[event.code]
-      if (name) event.preventDefault()
-      if (event.repeat) return
-      if (event.code === 'KeyP' || event.code === 'Escape') pause(!this.paused)
-      else if (name) action(event.code, name, true, event.timeStamp)
-    })
-    window.addEventListener('keyup', (e) => {
-      if (held.has(e.code)) action(e.code, held.get(e.code)!, false, e.timeStamp)
-    })
-    for (const el of [...controls, canvas]) {
-      el.addEventListener('contextmenu', (e) => e.preventDefault())
-      el.onpointerdown = (e) => {
-        if (e.button !== 0) return
-        e.preventDefault()
-        el.setPointerCapture(e.pointerId)
-        const x = e.offsetX / el.clientWidth
-        const name =
-          el.dataset.action ??
-          (x > 0.89 && (game.physics.ready || game.gameOver) ? 'shooter' : x < 0.5 ? 'left' : 'right')
-        action(String(e.pointerId), name, true, e.timeStamp)
-        if (el === canvas && name === 'shooter' && this.pulling && held.has(String(e.pointerId)))
-          drag = e.clientY
-      }
-      el.onpointermove = (e) => {
-        // A single mouse pointer can depress both cabinet switches.
-        if (e.pointerType === 'mouse') {
-          const side = held.get(String(e.pointerId))
-          const both = e.buttons === 3
-          if ((side === 'left' || side === 'right') && both !== held.has('secondary'))
-            action('secondary', side === 'left' ? 'right' : 'left', both, e.timeStamp)
-        }
-        if (drag !== null && held.get(String(e.pointerId)) === 'shooter') {
-          this.spring = Math.min(1, Math.max(0, (e.clientY - drag) / (canvas.clientHeight * 0.11)))
-        }
-      }
-      el.onpointerup = el.onlostpointercapture = (e) => {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (dialog.open || event.altKey || event.metaKey || event.ctrlKey) return
+        const name = keys[event.code]
+        if (name) event.preventDefault()
+        if (event.repeat) return
+        if (event.code === 'KeyP' || event.code === 'Escape') pause(!this.paused)
+        else if (name) action(event.code, name, true, event.timeStamp)
+      },
+      { signal },
+    )
+    window.addEventListener(
+      'keyup',
+      (e) => {
+        if (held.has(e.code)) action(e.code, held.get(e.code)!, false, e.timeStamp)
+      },
+      { signal },
+    )
+    const targets: HTMLElement[] = [...controls, canvas]
+    for (const el of targets) {
+      el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
+      el.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.button !== 0) return
+          e.preventDefault()
+          el.setPointerCapture(e.pointerId)
+          const x = e.offsetX / el.clientWidth
+          const name =
+            el.dataset.action ??
+            (x > 0.89 && (game.physics.ready || game.gameOver) ? 'shooter' : x < 0.5 ? 'left' : 'right')
+          action(String(e.pointerId), name, true, e.timeStamp)
+          if (el === canvas && name === 'shooter' && this.pulling && held.has(String(e.pointerId)))
+            drag = e.clientY
+        },
+        { signal },
+      )
+      el.addEventListener(
+        'pointermove',
+        (e) => {
+          // A single mouse pointer can depress both cabinet switches.
+          if (e.pointerType === 'mouse') {
+            const side = held.get(String(e.pointerId))
+            const both = e.buttons === 3
+            if ((side === 'left' || side === 'right') && both !== held.has('secondary'))
+              action('secondary', side === 'left' ? 'right' : 'left', both, e.timeStamp)
+          }
+          if (drag !== null && held.get(String(e.pointerId)) === 'shooter') {
+            this.spring = Math.min(1, Math.max(0, (e.clientY - drag) / (canvas.clientHeight * 0.11)))
+          }
+        },
+        { signal },
+      )
+      const releasePointer = (e: PointerEvent) => {
         if (e.pointerType === 'mouse' && held.has('secondary'))
           action('secondary', held.get('secondary')!, false, e.timeStamp)
         const source = String(e.pointerId)
         if (held.has(source)) action(source, held.get(source)!, false, e.timeStamp)
       }
+      el.addEventListener('pointerup', releasePointer, { signal })
+      el.addEventListener('lostpointercapture', releasePointer, { signal })
     }
     for (const el of controls)
-      el.onclick = (e) => {
-        if (e.detail === 0) {
-          action('enter', el.dataset.action!, true)
-          window.setTimeout(() => action('enter', el.dataset.action!, false), 75)
-        }
-      }
-    document.querySelector<HTMLButtonElement>('#audio')!.onclick = () => {
-      muted = !muted
-      this.write('muted', Number(muted))
-      updateSoundButton()
-      unlock()
-    }
-    document.querySelector<HTMLButtonElement>('#pause')!.onclick = () => pause(!this.paused)
-    document.querySelector<HTMLButtonElement>('#resume')!.onclick = () => pause(false)
-    document.querySelector<HTMLButtonElement>('#rules')!.onclick = () => {
-      const previous = this.paused
-      pause(true)
-      dialog.showModal()
-      dialog.onclose = () => pause(previous)
-    }
-    window.addEventListener('blur', () => {
-      if (held.size || (!game.physics.ready && !game.gameOver)) pause(true)
-    })
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) pause(true)
-    })
+      el.addEventListener(
+        'click',
+        (e) => {
+          if (e.detail === 0) {
+            action('enter', el.dataset.action!, true)
+            window.setTimeout(() => action('enter', el.dataset.action!, false), 75)
+          }
+        },
+        { signal },
+      )
+    document.querySelector<HTMLButtonElement>('#audio')!.addEventListener(
+      'click',
+      () => {
+        muted = !muted
+        this.write('muted', Number(muted), true)
+        updateSoundButton()
+        unlock()
+      },
+      { signal },
+    )
+    document
+      .querySelector<HTMLButtonElement>('#pause')!
+      .addEventListener('click', () => pause(!this.paused), { signal })
+    document
+      .querySelector<HTMLButtonElement>('#resume')!
+      .addEventListener('click', () => pause(false), { signal })
+    document.querySelector<HTMLButtonElement>('#rules')!.addEventListener(
+      'click',
+      () => {
+        const previous = this.paused
+        pause(true)
+        dialog.showModal()
+        dialog.onclose = () => pause(previous)
+      },
+      { signal },
+    )
+    window.addEventListener(
+      'blur',
+      () => {
+        if (held.size || (!game.physics.ready && !game.gameOver)) pause(true)
+      },
+      { signal },
+    )
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) pause(true)
+      },
+      { signal },
+    )
 
+    label('#pause span', 'Pause')
+    document.querySelector('#pause-icon')!.setAttribute('d', 'M7 5v14M16 5v14')
     updateSoundButton()
     return advance
   }

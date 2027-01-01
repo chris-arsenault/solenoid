@@ -157,4 +157,18 @@ export class CabinetAudio {
     hit.connect(volume).connect(spatial).connect(this.output)
     hit.start()
   }
+
+  dispose() {
+    this.muted = true
+    this.setLevel()
+    this.rig?.dispose()
+    this.rig = undefined
+    this.buffers.clear()
+    const ctx = this.ctx ?? this.prepared?.ctx
+    this.prepared?.rig?.dispose()
+    this.ctx = undefined
+    this.output = undefined
+    this.prepared = undefined
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {})
+  }
 }

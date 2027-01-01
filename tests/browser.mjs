@@ -179,6 +179,25 @@ try {
     null,
     { timeout: 6000 },
   )
+  // Switch to Aurora Berg in the same cabinet, verify artwork, rules, scoring, audio & switch back.
+  await page.click('#table')
+  await page.waitForFunction(() => document.body.dataset.table === 'aurora-berg')
+  await page.waitForFunction(() => document.querySelector('#bonus').textContent.includes('RANK 1/9'))
+  await page.click('#rules')
+  assert.ok(await page.locator('dialog').isVisible())
+  assert.match(await page.locator('dialog h1').textContent(), /The Ice Remembers/)
+  await page.click('dialog button')
+  await page.locator('.covered').waitFor({ state: 'hidden' })
+  await page.keyboard.down('ArrowLeft')
+  await page.keyboard.down('ArrowRight')
+  await page.waitForFunction(() => document.querySelector('#goal').textContent === 'POWER 100%')
+  await page.keyboard.up('ArrowLeft')
+  await page.keyboard.up('ArrowRight')
+  await page.waitForFunction(() => Number(document.querySelector('#score').textContent) > 0, null, {
+    timeout: 6000,
+  })
+  await page.click('#table')
+  await page.waitForFunction(() => document.body.dataset.table === 'solenoid')
   assert.deepEqual(errors, [])
   console.log('Production browser check passed')
 } finally {

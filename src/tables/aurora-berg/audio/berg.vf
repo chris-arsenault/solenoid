@@ -1,0 +1,413 @@
+Voltaflora project 1 "AuroraBerg"
+Master volume 0.68
+Instruments 4
+
+# Shared subterranean glacier cavern reverb send, plus deep Sine/Tri sub-bass
+# whose 4-pole ladder filter breathes with ball energy and Pressure alignment.
+Patch "WhaleSub"
+Send A
+Add reverb as cavern in A
+Set cavern.Pre to 28 ms
+Set cavern.Decay to 3.4 s
+Set cavern.Damp to 44%
+Set cavern.Width to 92%
+Set cavern.Mix to 100%
+Connect Ain.Stereo to cavern.In
+Connect cavern.Out to Aout.In
+Set strips.MainSendA to 0.12
+Set strips.Inst2Pan to -0.34
+Set strips.Inst2SendA to 0.44
+Set strips.Inst3SendA to 0.36
+Set strips.Inst4Pan to 0.36
+Set strips.Inst4SendA to 0.22
+Set strips.DrumsSendA to 0.32
+Voices 1
+Add macro as energy
+Add osc as sub
+Set sub.Wave to Sine
+Set sub.Fine to 0 ct
+Add osc as overtone
+Set overtone.Wave to Tri
+Set overtone.Tune to 12 st
+Set overtone.Fine to 4 ct
+Add mix as blend
+Set blend.A to 80%
+Set blend.B to 22%
+Add filter as depth
+Set depth.Mode to Ladder
+Set depth.Cutoff to 118 Hz
+Set depth.Res to 0.22
+Set depth.Drive to 0.16
+Set depth.Amount to 0.30
+Add env as tide
+Set tide.Attack to 22 ms
+Set tide.Decay to 340 ms
+Set tide.Sustain to 66%
+Set tide.Release to 260 ms
+Add vca as hull
+Set hull.Level to 0.44
+Connect note.Pitch to sub.Pitch
+Connect note.Pitch to overtone.Pitch
+Connect note.Gate to tide.Gate
+Connect sub.Out to blend.A
+Connect overtone.Out to blend.B
+Connect blend.Out to depth.In
+Connect tide.Env to depth.CV
+Connect depth.Out to hull.In
+Connect tide.Env to hull.CV
+Connect hull.Out to instrument
+Map energy.A to depth.Cutoff by 0.36 with {"slew":80}
+Map energy.A to depth.Res by 0.16 with {"slew":80}
+Map energy.A to hull.Level by -0.10 with {"slew":80}
+Map note.Velocity to hull.Level by 0.20
+
+# Ethereal bowed crystalline glass pad/arpeggiator with 4th-harmonic shimmer.
+Instrument 2 "GlacialGlass"
+Voices 4
+Add complex as aurora
+Configure aurora.carrier "Sine"
+Configure aurora.modWave "Triangle"
+Configure aurora.topology "Phase"
+Set aurora.Ratio to 4
+Set aurora.Index to 0.24
+Set aurora.Fold to 1.1
+Set aurora.Blend to 16%
+Add lfo as shimmer
+Configure shimmer.mode "Sine"
+Set shimmer.Rate to 4.4 Hz
+Set shimmer.Depth to 0.22
+Add filter as frost
+Set frost.Mode to LP12
+Set frost.Cutoff to 2200 Hz
+Set frost.Res to 0.20
+Set frost.Amount to 0.26
+Add env as bow
+Set bow.Attack to 24 ms
+Set bow.Decay to 380 ms
+Set bow.Sustain to 54%
+Set bow.Release to 420 ms
+Add vca as prism
+Set prism.Level to 0.20
+Connect note.Pitch to aurora.Pitch
+Connect note.Gate to bow.Gate
+Connect aurora.Out to frost.In
+Connect bow.Env to frost.CV
+Connect frost.Out to prism.In
+Connect bow.Env to prism.CV
+Connect prism.Out to instrument
+Map bow.Env to aurora.Index by 0.18
+Map shimmer.Out to aurora.Index by 0.08
+Map note.Velocity to prism.Level by 0.22
+
+# Triggered switch & award voice: crisp frozen marimba / icicle chime.
+Instrument 3 "IceXylo"
+Voices 6
+Add complex as icicle
+Configure icicle.carrier "Triangle"
+Configure icicle.modWave "Sine"
+Configure icicle.topology "Phase"
+Set icicle.Ratio to 4
+Set icicle.Index to 0.08
+Set icicle.Fold to 1
+Set icicle.Blend to 0%
+Add env as mallet
+Set mallet.Attack to 1 ms
+Set mallet.Decay to 38 ms
+Set mallet.Sustain to 0%
+Set mallet.Release to 30 ms
+Add env as chime
+Set chime.Attack to 2 ms
+Set chime.Decay to 145 ms
+Set chime.Sustain to 5%
+Set chime.Release to 165 ms
+Add filter as crisp
+Set crisp.Mode to LP12
+Set crisp.Cutoff to 5200 Hz
+Set crisp.Res to 0.14
+Set crisp.Amount to 0.24
+Add vca as bar
+Set bar.Level to 0.13
+Connect note.Pitch to icicle.Pitch
+Connect note.Gate to mallet.Gate
+Connect note.Gate to chime.Gate
+Connect icicle.Out to crisp.In
+Connect mallet.Env to crisp.CV
+Connect crisp.Out to bar.In
+Connect chime.Env to bar.CV
+Connect bar.Out to instrument
+Map mallet.Env to icicle.Index by 0.26
+Map note.Velocity to bar.Level by 0.34
+
+# Volcanic brass / filtered square-pulse ostinato panned opposite GlacialGlass.
+Instrument 4 "ForgeAnvil"
+Voices 2
+Add osc as forge
+Set forge.Wave to Square
+Set forge.Fine to -5 ct
+Add filter as hearth
+Set hearth.Mode to Ladder
+Set hearth.Cutoff to 320 Hz
+Set hearth.Res to 0.34
+Set hearth.Drive to 0.36
+Set hearth.Amount to 0.44
+Add env as bellows
+Set bellows.Attack to 10 ms
+Set bellows.Decay to 185 ms
+Set bellows.Sustain to 46%
+Set bellows.Release to 130 ms
+Add vca as magma
+Set magma.Level to 0.18
+Connect note.Pitch to forge.Pitch
+Connect note.Gate to bellows.Gate
+Connect forge.Out to hearth.In
+Connect bellows.Env to hearth.CV
+Connect hearth.Out to magma.In
+Connect bellows.Env to magma.CV
+Connect magma.Out to instrument
+Map note.Velocity to magma.Level by 0.24
+
+Sketch "Drift"
+Bars 1
+Tempo 76
+Meter 3/4
+Notes "WhaleSub"
+Key C Minor
+Play C2 at 0 for 8
+
+# Full 8-bar cavernous 3/4 glacial expedition score in C Minor (12 steps/bar: 0..11).
+Bench sketch "AuroraBerg"
+Bars 8
+Tempo 102
+Meter 3/4
+Loop bars 1 to 8
+
+Notes "WhaleSub"
+Key C Minor
+Instrument order 1 2 3 4 5 6 7 8
+Pattern 1
+Play C2 at 0 for 6 accent
+Play G2 at 6 for 2 velocity 0.68
+Play C2 at 8 for 4 velocity 0.78
+Pattern 2
+Play Ab1 at 0 for 6 accent
+Play Eb2 at 6 for 2 velocity 0.68
+Play Ab1 at 8 for 4 velocity 0.76
+Pattern 3
+Play Eb2 at 0 for 6 accent
+Play Bb2 at 6 for 2 velocity 0.70
+Play G2 at 8 for 4 velocity 0.76
+Pattern 4
+Play G1 at 0 for 4 accent
+Play D2 at 4 for 4 velocity 0.74
+Play F1 at 8 for 4 velocity 0.80
+Pattern 5
+Play C2 at 0 for 3 accent
+Play C2 at 4 for 2 velocity 0.72
+Play G2 at 6 for 2 velocity 0.78
+Play Eb2 at 8 for 2 velocity 0.82
+Play Bb1 at 10 for 2 velocity 0.70
+Pattern 6
+Play F1 at 0 for 3 accent
+Play F1 at 4 for 2 velocity 0.72
+Play C2 at 6 for 2 velocity 0.80
+Play Ab2 at 8 for 2 velocity 0.82
+Play G2 at 10 for 2 velocity 0.70
+Pattern 7
+Play Ab1 at 0 for 3 accent
+Play Eb2 at 4 for 2 velocity 0.74
+Play Ab2 at 6 for 2 velocity 0.82
+Play G2 at 8 for 2 velocity 0.80
+Play Eb2 at 10 for 2 velocity 0.72
+Pattern 8
+Play G1 at 0 for 4 accent
+Play D2 at 4 for 2 velocity 0.78
+Play F2 at 6 for 2 velocity 0.84
+Play Bb1 at 8 for 4 velocity 0.88
+
+Instrument 2 notes
+Key C Minor
+Instrument order 1 2 3 4 5 6 7 8
+Pattern 1
+Play C4 at 0 for 4 accent
+Play G4 at 4 for 4 velocity 0.76
+Play Bb4 at 8 for 2 velocity 0.82
+Play D5 at 10 for 2 velocity 0.74
+Pattern 2
+Play Eb5 at 0 for 4 accent
+Play C5 at 4 for 4 velocity 0.74
+Play G4 at 8 for 4 velocity 0.70
+Pattern 3
+Play G4 at 0 for 4 accent
+Play Bb4 at 4 for 2 velocity 0.78
+Play D5 at 6 for 2 velocity 0.84
+Play F5 at 8 for 4 velocity 0.80
+Pattern 4
+Play D5 at 0 for 4 accent
+Play C5 at 4 for 4 velocity 0.76
+Play Ab4 at 8 for 4 velocity 0.72
+Pattern 5
+Play C5 at 0 for 2 accent
+Play G4 at 2 for 2 velocity 0.70
+Play Eb5 at 4 for 2 velocity 0.84
+Play D5 at 6 for 2 velocity 0.76
+Play Bb4 at 8 for 2 velocity 0.80
+Play G4 at 10 for 2 velocity 0.72
+Pattern 6
+Play F4 at 0 for 2 accent
+Play Ab4 at 2 for 2 velocity 0.74
+Play C5 at 4 for 2 velocity 0.84
+Play G5 at 6 for 2 velocity 0.86
+Play Eb5 at 8 for 2 velocity 0.78
+Play C5 at 10 for 2 velocity 0.70
+Pattern 7
+Play Ab4 at 0 for 2 accent
+Play Eb5 at 2 for 2 velocity 0.78
+Play G5 at 4 for 2 velocity 0.88
+Play F5 at 6 for 2 velocity 0.80
+Play D5 at 8 for 2 velocity 0.82
+Play C5 at 10 for 2 velocity 0.74
+Pattern 8
+Play G5 at 0 for 3 accent
+Play F5 at 3 for 1 velocity 0.76
+Play D5 at 4 for 2 velocity 0.84
+Play C5 at 6 for 2 velocity 0.78
+Play Bb4 at 8 for 2 velocity 0.82
+Play G4 at 10 for 2 velocity 0.74
+
+Instrument 4 notes
+Key C Minor
+Instrument order 1 2 3 4 5 6 7 8
+Pattern 1
+Play C3 at 4 for 3 velocity 0.72
+Play G3 at 8 for 3 velocity 0.76
+Pattern 2
+Play Ab2 at 4 for 3 velocity 0.70
+Play Eb3 at 8 for 3 velocity 0.76
+Pattern 3
+Play Eb3 at 4 for 3 velocity 0.74
+Play Bb3 at 8 for 3 velocity 0.78
+Pattern 4
+Play G2 at 4 for 3 velocity 0.76
+Play F2 at 8 for 3 velocity 0.80
+Pattern 5
+Play C3 at 0 for 2 accent
+Play G3 at 2 for 2 velocity 0.74
+Play Eb3 at 4 for 2 velocity 0.82
+Play G3 at 6 for 2 velocity 0.76
+Play Bb3 at 8 for 2 velocity 0.84
+Play G3 at 10 for 2 velocity 0.72
+Pattern 6
+Play F2 at 0 for 2 accent
+Play C3 at 2 for 2 velocity 0.74
+Play Ab3 at 4 for 2 velocity 0.84
+Play C3 at 6 for 2 velocity 0.76
+Play G3 at 8 for 2 velocity 0.82
+Play F3 at 10 for 2 velocity 0.72
+Pattern 7
+Play Ab2 at 0 for 2 accent
+Play Eb3 at 2 for 2 velocity 0.76
+Play G3 at 4 for 2 velocity 0.84
+Play Eb3 at 6 for 2 velocity 0.78
+Play Bb3 at 8 for 2 velocity 0.86
+Play Ab3 at 10 for 2 velocity 0.74
+Pattern 8
+Play G2 at 0 for 2 accent
+Play D3 at 2 for 2 velocity 0.80
+Play F3 at 4 for 2 velocity 0.86
+Play D3 at 6 for 2 velocity 0.78
+Play Bb2 at 8 for 2 velocity 0.88
+Play G2 at 10 for 2 velocity 0.80
+
+# Cavernous 3/4 tribal/expedition percussion: sub-kicks, deep floor-toms,
+# rolling mid-toms, and crisp icy fracture rims/claps (no 4/4 hi-hat chug).
+Drums "IceBreaker"
+Pad 1 plays kick on 1/16 with {"level":0.84,"pitch":32}
+Pad 2 plays tom on 1/16 with {"level":0.78,"pitch":38,"human":8}
+Pad 3 plays tom on 1/16 with {"level":0.64,"pitch":45,"human":10}
+Pad 4 plays rim on 1/16 with {"level":0.48,"pitch":66,"human":12}
+Pad 5 plays clap on 1/16 with {"level":0.38,"pitch":52}
+Pad 6 plays openhat on 1/16 with {"level":0.20}
+Drum order 1 2 3 4 5 6 7 8
+Beat 1
+Hit 1 at 0 velocity 0.76
+Hit 4 at 8 velocity 0.52
+Beat 2
+Hits 1 at 0
+Hit 2 at 4 velocity 0.82
+Hit 2 at 10 velocity 0.74
+Hits 4 at 6 8
+Hit 3 at 11 velocity 0.65
+Beat 3
+Hits 1 at 0 6
+Hit 2 at 4 velocity 0.80
+Hit 2 at 8 velocity 0.86
+Hit 3 at 10 velocity 0.72
+Hits 4 at 2 10
+Hit 5 at 8 velocity 0.56
+Beat 4
+Hits 1 at 0 6
+Hit 2 at 4 velocity 0.84
+Hit 2 at 8 velocity 0.88
+Hit 2 at 10 velocity 0.90
+Hit 3 at 7 velocity 0.72
+Hit 3 at 9 velocity 0.78
+Hit 3 at 11 velocity 0.86
+Hit 4 at 2 velocity 0.60
+Hit 6 at 0 velocity 0.65
+Beat 5
+Hits 1 at 0 6
+Hit 2 at 4 velocity 0.86
+Hit 2 at 10 velocity 0.80
+Hit 3 at 2 velocity 0.68
+Hit 3 at 8 velocity 0.82
+Hits 4 at 4 10
+Hit 5 at 8 velocity 0.68
+Beat 6
+Hits 1 at 0 3 6
+Hit 2 at 4 velocity 0.84
+Hit 2 at 10 velocity 0.82
+Hit 3 at 2 velocity 0.70
+Hit 3 at 8 velocity 0.86
+Hit 3 at 11 velocity 0.74
+Hits 4 at 4 8
+Hit 5 at 8 velocity 0.74
+Hit 6 at 0 velocity 0.72
+Beat 7
+Hits 1 at 0 4 8 10
+Hit 2 at 2 velocity 0.82
+Hit 2 at 6 velocity 0.88
+Hit 2 at 9 velocity 0.80
+Hit 2 at 11 velocity 0.90
+Hit 3 at 3 velocity 0.74
+Hit 3 at 7 velocity 0.80
+Hit 3 at 10 velocity 0.84
+Hits 4 at 1 5 9
+Hits 5 at 4 8
+Beat 8
+Hits 1 at 0 3 6 8 10
+Hit 2 at 2 velocity 0.86
+Hit 2 at 4 velocity 0.90
+Hit 2 at 7 velocity 0.84
+Hit 2 at 9 velocity 0.88
+Hit 2 at 11 velocity 0.94
+Hit 3 at 1 velocity 0.72
+Hit 3 at 5 velocity 0.78
+Hit 3 at 8 velocity 0.86
+Hit 3 at 10 velocity 0.90
+Hits 4 at 0 2 4 6 8 10
+Hits 5 at 4 8
+Hits 6 at 0 6
+
+State "idle" {"sequence":"AuroraBerg","tempo":76,"key":{"root":"C","scale":"Minor"},"inst":{"1":{"pattern":[1,0,2,0,3,0,4,0]},"2":{"pattern":[1,0,0,4,0,2,0,0]},"4":{"pattern":[0,0,0,0,0,0,0,0]}},"drums":{"pattern":[1,0,1,0,1,0,1,0]},"set":{"strips.DrumsVol":0.24,"2/aurora.Index":0.03,"2/prism.Level":0.14,"4/magma.Level":0.06,"strips.Inst2SendA":0.56}}
+State "explore" {"sequence":"AuroraBerg","tempo":102,"key":{"root":"C","scale":"Minor"},"inst":{"1":{"pattern":[1,2,3,4,5,6,7,8]},"2":{"pattern":[1,2,3,4,5,6,7,8]},"4":{"pattern":[1,0,3,4,1,0,3,4]}},"drums":{"pattern":[2,3,2,4,2,3,2,4]},"set":{"strips.DrumsVol":0.50,"2/aurora.Index":0.05,"2/prism.Level":0.20,"4/magma.Level":0.12,"4/hearth.Cutoff":0.36,"strips.Inst2SendA":0.44}}
+State "mission" {"sequence":"AuroraBerg","tempo":114,"key":{"root":"G","scale":"Minor"},"inst":{"1":{"pattern":[5,6,7,8,5,2,7,8]},"2":{"pattern":[5,6,7,8,1,6,7,8]},"4":{"pattern":[5,6,7,8,5,6,7,8]}},"drums":{"pattern":[5,3,5,4,5,6,5,4]},"set":{"strips.DrumsVol":0.56,"2/aurora.Index":0.07,"2/prism.Level":0.21,"4/magma.Level":0.20,"4/hearth.Cutoff":0.44,"strips.Inst2SendA":0.40}}
+State "accord" {"sequence":"AuroraBerg","tempo":124,"key":{"root":"Eb","scale":"Lydian"},"inst":{"1":{"pattern":[1,3,5,7,2,3,6,8]},"2":{"pattern":[5,6,7,8,3,6,7,8]},"4":{"pattern":[5,6,7,8,5,6,7,8]}},"drums":{"pattern":[6,5,6,4,6,5,6,8]},"set":{"strips.DrumsVol":0.58,"2/aurora.Index":0.09,"2/prism.Level":0.24,"4/magma.Level":0.19,"4/hearth.Cutoff":0.46,"strips.Inst2SendA":0.52}}
+State "abyss" {"sequence":"AuroraBerg","tempo":132,"key":{"root":"C","scale":"Phrygian"},"inst":{"1":{"pattern":[5,6,7,8,5,6,7,8]},"2":{"pattern":[5,0,7,8,5,0,7,8]},"4":{"pattern":[5,6,7,8,5,6,7,8]}},"drums":{"pattern":[7,7,7,8,7,7,7,8]},"set":{"strips.DrumsVol":0.64,"hull.Level":0.50,"depth.Cutoff":0.30,"2/aurora.Index":0.11,"4/magma.Level":0.24,"4/hearth.Cutoff":0.50,"strips.Inst2SendA":0.38}}
+State "transition" {"sequence":"AuroraBerg","tempo":140,"key":{"root":"C","scale":"Harmonic minor"},"inst":{"1":{"pattern":[5,6,7,8,5,6,7,8]},"2":{"pattern":[5,6,7,8,5,6,7,8]},"4":{"pattern":[5,6,7,8,5,6,7,8]}},"drums":{"pattern":[8,7,8,4,8,7,8,8]},"set":{"strips.DrumsVol":0.66,"hull.Level":0.48,"2/aurora.Index":0.13,"2/prism.Level":0.24,"4/magma.Level":0.25,"4/hearth.Cutoff":0.54,"strips.Inst2SendA":0.48}}
+State "victory" {"sequence":"AuroraBerg","tempo":120,"key":{"root":"Eb","scale":"Major"},"inst":{"1":{"pattern":[1,2,3,4,5,6,7,8]},"2":{"pattern":[1,2,3,4,5,6,7,8]},"4":{"pattern":[1,2,3,4,5,6,7,8]}},"drums":{"pattern":[6,5,6,4,6,5,6,4]},"set":{"strips.DrumsVol":0.54,"2/aurora.Index":0.08,"2/prism.Level":0.25,"4/magma.Level":0.18,"4/hearth.Cutoff":0.44,"strips.Inst2SendA":0.54}}
+State "over" {"sequence":"AuroraBerg","tempo":64,"key":{"root":"C","scale":"Minor"},"inst":{"1":{"pattern":[1,0,2,0,1,0,0,4]},"2":{"pattern":[1,0,0,0,0,0,0,4]},"4":{"pattern":[0,0,0,0,0,0,0,0]}},"drums":{"pattern":[1,0,0,0,1,0,0,0]},"set":{"strips.DrumsVol":0.16,"hull.Level":0.34,"2/aurora.Index":0.02,"2/prism.Level":0.09,"4/magma.Level":0.04,"strips.Inst2SendA":0.62}}
+
+Layer "auroraHigh" {"fade":0.18,"set":{"2/aurora.Index":0.11,"2/prism.Level":0.26,"strips.Inst2SendA":0.58}}
+Layer "fireHigh" {"fade":0.18,"set":{"4/magma.Level":0.25,"4/hearth.Cutoff":0.52,"strips.DrumsVol":0.62}}
+Layer "pressureHigh" {"fade":0.18,"key":{"root":"C","scale":"Phrygian"},"set":{"hull.Level":0.52,"depth.Cutoff":0.28}}
+Layer "lowStability" {"fade":0.1,"drums":{"pattern":[8,7,8,8,8,7,8,8]},"set":{"strips.DrumsVol":0.64}}

@@ -95,3 +95,40 @@ export class Spinner {
     return hit
   }
 }
+
+// A retractable rubber post (typically between the lower flippers). Once its
+// timer expires it waits until steel clears the swept radius before dropping.
+export class CenterPost {
+  up = false
+  timer = 0
+  constructor(readonly post: { x: number; y: number; r: number }) {}
+
+  raise(seconds: number) {
+    this.up = true
+    this.timer = Math.max(this.timer, seconds)
+  }
+
+  reset() {
+    this.up = false
+    this.timer = 0
+  }
+
+  step(dt: number, balls: readonly Sphere[]) {
+    if (!this.up) return
+    if (this.timer > 0) this.timer = Math.max(0, this.timer - dt)
+    if (this.timer > 0) return
+    const { x, y, r } = this.post
+    const clear = balls.every((b) => Math.hypot(b.x - x, b.y - y) > r + R + 2)
+    if (clear) this.up = false
+  }
+
+  contact(b: Sphere) {
+    if (!this.up) return 0
+    const { x, y, r } = this.post
+    const dx = b.x - x,
+      dy = b.y - y,
+      d = Math.hypot(dx, dy)
+    if (d >= r + R || !d) return 0
+    return contact(b, dx / d, dy / d, 0, r + R - d, 0.72, 0.14)
+  }
+}

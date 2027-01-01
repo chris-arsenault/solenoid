@@ -38,6 +38,13 @@
           </div>
           <div id="hint">Hold both to plunge</div>
           <nav aria-label="Table controls">
+            <button id="table" title="Switch pinball table">
+              <svg viewBox="0 0 24 24">
+                <rect x="5" y="2.5" width="14" height="19" rx="2" />
+                <path d="M9 17.5l3-1.5 3 1.5M9 7h6M12 10.5v2" />
+              </svg>
+              <span>Aurora Berg</span>
+            </button>
             <button id="rules">
               <svg viewBox="0 0 24 24">
                 <path d="M12 6C9 4 6 4 2 4v15c4 0 7 0 10 2 3-2 6-2 10-2V4c-4 0-7 0-10 2v15" /></svg
@@ -67,8 +74,9 @@
       </section>
     </main>
     <dialog aria-labelledby="guide">
-      <img class="glass" src="./backglass.webp" alt="Solenoid" loading="lazy" />
-      <h1 id="guide">Keep the lights on</h1>
+      <div id="rules-body">
+        <img class="glass" src="./backglass.webp" alt="Solenoid" loading="lazy" />
+        <h1 id="guide">Keep the lights on</h1>
       <p>
         A storm knocked out the city grid. Light <b>four seals</b> in any order. Shoot the <b>Core</b> to
         start the final repair and <b>restore power</b>. The pulsing arrows suggest shots. The numbered
@@ -146,6 +154,7 @@
         Repairs and parked balls carry over. Rotate the lit AMP lanes with the flippers during play. Each
         complete set raises your end-of-ball bonus, up to 5×.
       </p>
+      </div>
       <form method="dialog"><button>Back to table</button></form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>

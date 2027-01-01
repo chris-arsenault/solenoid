@@ -34,6 +34,13 @@ try {
   })
   await page.goto(site.resolvedUrls.local[0])
   await page.waitForSelector('#goal:not(:empty)')
+  // Frontier turns og:image into a thumbnail that displaces the storefront text.
+  assert.equal(await page.locator('meta[property="og:image"]').count(), 0)
+  const icon = await page.locator('link[rel="icon"]').evaluate((link) => link.href)
+  assert.equal(new URL(icon).pathname, '/solenoid/favicon.svg')
+  const favicon = await page.request.get(icon)
+  assert.equal(favicon.status(), 200)
+  assert.match(favicon.headers()['content-type'], /^image\/svg\+xml/)
   const prompt = await page.textContent('#goal')
   assert.match(prompt, /PLUNGE/)
   await page.keyboard.press('Space')

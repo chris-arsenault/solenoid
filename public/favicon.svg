@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="coil" x2="0" y2="1">
+      <stop stop-color="#ffe7ae"/>
+      <stop offset=".35" stop-color="#ff9423"/>
+      <stop offset="1" stop-color="#f03519"/>
+    </linearGradient>
+    <linearGradient id="flash" x2="0" y2="1">
+      <stop stop-color="#fffde4"/>
+      <stop offset=".55" stop-color="#ffdf46"/>
+      <stop offset="1" stop-color="#ff920a"/>
+    </linearGradient>
+  </defs>
+  <circle cx="16" cy="16" r="16" fill="#071324"/>
+  <circle cx="16" cy="16" r="13" fill="none" stroke="url(#coil)" stroke-width="4"/>
+  <path d="M14 5h10l-7 9h7L9 28l5-10H8z" fill="url(#flash)" stroke="#071324" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

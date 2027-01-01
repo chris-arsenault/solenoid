@@ -6,6 +6,16 @@ type Mode = 'single' | 'phase' | 'surge' | 'black' | 'victory'
 type Shot = 'orbit' | 'ramp' | 'dispatch'
 type Attempt = 'upper' | 'cross' | 'fire' | 'opening' | 'super' | 'strike'
 const leftRight = ['LEFT', 'RIGHT']
+
+// A lane change moves earned lights within one bank, never between banks.
+function cycle(lights: boolean[], side: 'left' | 'right', start = 0, count = lights.length) {
+  const end = start + count - 1
+  const from = side === 'left' ? start : end
+  const to = side === 'left' ? end : start
+  const [light] = lights.splice(from, 1)
+  lights.splice(to, 0, light)
+}
+
 const points: Partial<Record<Switch, number>> = {
   sling: 250,
   spinner: 2500,
@@ -247,8 +257,14 @@ export class Game {
       if (this.physics.ready && this.skill >= 0)
         this.skill = (this.skill + (side === 'left' ? 2 : 1)) % 3
       else if (this.physics.magnet && this[side === 'left' ? 'right' : 'left']) this.physics.fire()
-      else if (side === 'left') this.lanes.push(this.lanes.shift()!)
-      else this.lanes.unshift(this.lanes.pop()!)
+      else {
+        cycle(this.lanes, side)
+        // Keep the firing chord and Black Start's ground indicators separate.
+        if (!this.physics.magnet && !this.physics.ready && this.mode !== 'black') {
+          cycle(this.targets, side, 0, 4)
+          cycle(this.targets, side, 4, 4)
+        }
+      }
     }
     this[side] = down
     if (!down) this.switchTime = 0
@@ -405,7 +421,9 @@ export class Game {
   private addCharge(n: number) {
     if (this.charge < 8) {
       this.charge = Math.min(8, this.charge + n)
-      if (this.charge === 8) this.announce('JETS FULL', 'power')
+      // The current route supplies the display call. It can change on
+      // the very next switch, or stay banked while both spares are locked.
+      if (this.charge === 8) this.play('power')
     }
   }
 

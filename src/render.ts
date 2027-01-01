@@ -784,7 +784,7 @@ function trackLights(game: Game, time: number) {
     }
     if (held) print(x, y - 42, game.pairTime.toFixed(1), 20, paper, 5)
   }
-  if (p.spillEast || game.peakTime > 0) print(481, 426, p.spillEast ? 'JETS' : 'PEAK', 19, gold, 5)
+  if (p.spillEast || game.peakTime > 0) print(491, 414, p.spillEast ? '2 BALL' : 'PEAK', 19, gold, 5)
   // Trace the actual open branch from the blade to its destination.
   const upper = p.upperRoute
   const color = upper ? blue : gold
@@ -931,7 +931,7 @@ function shotFan(game: Game, pulse: boolean, time: number) {
       'ORBIT',
       orbit ? gold : blue,
       live && (orbit || routed),
-      orbit || (!i && feed && !p.divertEast),
+      orbit || (i ? p.spillEast : feed && !p.divertEast),
     )
     arrow(
       middle + 131 * d,
@@ -993,10 +993,11 @@ function shotFan(game: Game, pulse: boolean, time: number) {
       if (pulse) glow(x, y + 24, 31, gold)
     }
   }
-  const charge = p.spillEast || game.dispatchReady
   for (let j = 0; j < 8; j++)
     lamp(276 + j * 14, 312 + 24 * Math.sin((Math.PI * j) / 7), 6, blue, j < game.charge)
-  print(333, 306, charge ? 'FULL' : 'CHARGE', 18, charge ? blue : paper, 5)
+  const shot = game.phaseReady ? 'DISPATCH' : p.spillEast ? 'R ORBIT' : ''
+  const meter = game.charge === 8 ? 'STORED' : '2 BALL ' + game.charge + '/8'
+  print(326, 303, shot || meter, 18, shot ? (pulse ? paper : blue) : paper, 5)
   // Two independent lock sockets stay visible across all turns.
   for (const [i, { x, y }] of rack.entries()) {
     const occupied = p.balls.some((b) => b.held === 'rack' && b.slot === i)
@@ -1130,7 +1131,7 @@ function turret(game: Game, time: number, ring: HTMLImageElement) {
 
 // Permanent screen print between the Grid inserts. A lit number marks the
 // current step, while a steady green lamp records a completed step.
-const steps = ['LIGHT 4 SEALS', 'SHOOT CORE', 'RESTORE POWER']
+const steps = ['4 SEALS · ANY ORDER', 'SHOOT CORE', 'RESTORE POWER']
 function instructions(game: Game, pulse: boolean) {
   const done =
     game.mode === 'victory' ? 3 : game.mode === 'black' ? 2 : game.seals.every(Boolean) ? 1 : 0
@@ -1143,7 +1144,7 @@ function instructions(game: Game, pulse: boolean) {
     const color = current ? gold : i < done ? green : '#bdc9d2'
     lamp(middle - 66, y, 12, color, lit)
     print(middle - 66, y - 1, String(i + 1), 21, lit ? ink : paper)
-    print(middle + 15, y - 1, step, 22, current && pulse ? paper : color, 6)
+    print(middle + 19, y - 1, step, i === 0 ? 18 : 22, current && pulse ? paper : color, 6)
   })
 }
 

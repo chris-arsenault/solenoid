@@ -4,7 +4,7 @@ A lightning storm has knocked out the power station. Repair Hydro, Relay and Gri
 
 A game has three paid turns and can earn one reserve ball. Restored sectors, progress on unfinished repairs, locked balls and lit protection carry over. The machine keeps your high score and sound preference in this browser.
 
-Follow the numbered lamps above the slings. **Light 4 seals → Shoot Core → Restore power.** The four badges show which repairs you’ve made. The flashing shot and display suggest where to aim next. You can earn the seals in any order.
+Follow the numbered lamps above the slings. **4 seals in any order → Shoot Core → Restore power.** The four badges show which repairs you’ve made. The flashing shot and display suggest where to aim next.
 
 ## Controls
 
@@ -41,7 +41,7 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 | --- | --- | --- |
 | Hydro | Alternate ramps four times. Start on either side. | Right ramp can collect the right jackpot. |
 | Relay | Feed the upper right flipper and flip across to Dispatch twice. A miss into the left bank earns half a delivery. | Left orbit can collect the left jackpot. |
-| Grid | Fire the Core into each side bank, or finish each bank by hitting all four letters. | Dispatch substitutes for one missing jackpot per pair. |
+| Grid | Fire the Core into each side bank, or light all four letters on each side. | Dispatch substitutes for one missing jackpot per pair. |
 | Surge | Drop three fuses and put two balls into the open rack. Shoot the Core, then collect a gold jackpot. | With all four seals lit, the next single-ball Core shot starts Black Start. |
 
 **Hydro.** A ramp normally feeds the lower flipper on its own side. Use it to shoot the other ramp. A quick transfer earns a rising combo. After four transfers, cash Peak Load on the right orbit before the value falls. Further transfers buy time and raise the award.
@@ -52,11 +52,13 @@ In play, flipping shifts the lit A-M-P letters across the top lanes. Completing 
 
 **Right ramp gate.** Amber LOWER returns to the right inlane. Cyan UPPER feeds the high flipper once, then resets to LOWER. Both exits count for Hydro. The right lane on the plunge, a complete right orbit and powering the right Grid each select UPPER. To override that route, hold both flippers for half a second before shooting. Release either flipper and take as long as you like to aim. The selection survives misses and rollbacks until the next right ramp crest. Hold both again to change it. The blade locks until the ball clears it. In Phase keeps the gate on LOWER. When the Core holds a ball, press both flippers to fire.
 
-**Grid.** Watch the Core sweep. It resumes where the previous shot left it. It fires automatically on the third reversal if you wait. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
+**Grid.** Tap the right flipper to move the lit letters on both banks one step along G → R → I → D → G. Tap left to reverse. If the ball keeps hitting the same target, shift an unlit letter into its path. Completing all four on a side powers that bank. The lightning bolts keep track of powered banks.
+
+For a shortcut, watch the Core sweep. It resumes where the previous shot left it. It fires automatically on the third reversal if you wait. Fire as the barrel lines up with the bank you want. An automatic ejection can hit a letter but only a manual shot can power a whole side. Power left for kickback and right for UPPER.
 
 ### Two different multiballs
 
-**In Phase** starts with eight jet charges. Take the flashing right orbit into the top lanes and then shoot Dispatch. You need a spare, so consider taking this shot before your second lock. With two balls in play, shoot one ramp to park its ball at the magnet. A hard shot can carry through the field. Get the other ball over the opposite ramp in six seconds. A drain, timeout or same-side shot frees the first ball. Pair twice in one run to earn the reserve. A previously locked ball stays in the rack.
+**In Phase** is an optional two-ball mode. The eight lamps below the jets show charge. Each jet hit adds one, the left plunge lane adds four, and powering right Grid or an already protected left Grid adds two. At eight, take the flashing right orbit through a top lane, then shoot Dispatch. This spends the charge. STORED means the next shot will wait for regular single-ball play with a spare available. Consider taking it before your second lock. With two balls in play, shoot one ramp to park its ball at the magnet. A hard shot can carry through the field. Get the other ball over the opposite ramp in six seconds. A drain, timeout or same-side shot frees the first ball. Pair twice in one run to earn the reserve. A previously locked ball stays in the rack.
 
 **Surge** starts when the Core releases the two locks. The left ramp and right orbit pay from the start. Repairs open the additional shots above, even during multiball. Collect one jackpot per side, then shoot the Core and fire at the side you collected last for a triple Super. A hit relights both sides. If multiball ends with a survivor and no jackpot, take a gold shot within ten seconds for Last Chance.
 

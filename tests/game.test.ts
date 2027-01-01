@@ -344,6 +344,57 @@ it('only credits upper crosses after a feed and actual strike, tolerating a west
   expect(p.kickback).toBe(true)
 })
 
+it('cycles each Grid bank on fresh presses and lets a repeat hit fill a vacant letter', () => {
+  plunge()
+  for (const i of [0, 1, 2, 5, 7]) p.send('bank', i)
+  const score = g.score
+  const lit = () => g.targets.flatMap((on, i) => (on ? [i] : []))
+  g.flip('right', true)
+  g.flip('right', true)
+  g.flip('right', false)
+  expect(lit()).toEqual([1, 2, 3, 4, 6])
+  g.flip('left', true)
+  g.flip('left', false)
+  expect(lit()).toEqual([0, 1, 2, 5, 7])
+  g.flip('left', true)
+  expect(lit()).toEqual([0, 1, 3, 4, 6])
+  expect(g.score).toBe(score)
+  expect(g.transformers).toEqual([false, false])
+  p.send('bank', 2)
+  expect(g.transformers).toEqual([true, false])
+  expect(lit()).toEqual([4, 6])
+  expect(g.seals[2]).toBe(false)
+})
+
+it('keeps Grid progress fixed during Core fire, tilt, plunge and Black Start', () => {
+  plunge()
+  p.send('bank', 1)
+  const lights = [...g.targets]
+  function tap() {
+    g.flip('left', true)
+    g.flip('left', false)
+    expect(g.targets).toEqual(lights)
+  }
+  p.send('core')
+  tap()
+  fire()
+  expect(p.magnet).toBe(false)
+  expect(g.targets).toEqual(lights)
+  for (let i = 0; i < 3; i++) g.nudge(-1)
+  expect(g.tilted).toBe(true)
+  tap()
+  drain()
+  expect(p.ready).toBe(true)
+  tap()
+  plunge()
+  g.seals.fill(true)
+  p.send('core')
+  fire()
+  tick()
+  expect(g.mode).toBe('black')
+  tap()
+})
+
 it('credits Grid on distinct contacts or a real fired hit, rejecting timeout, incidental and auto shots', () => {
   plunge()
   p.send('core')
@@ -605,6 +656,41 @@ it('blocks an east spill during Last Chance and restores the queued route on tim
   expect(g.seals[3]).toBe(false)
 })
 
+function orders(seals: number[]): number[][] {
+  if (seals.length === 1) return [seals]
+  return seals.flatMap((first) =>
+    orders(seals.filter((s) => s !== first)).map((rest) => [first, ...rest]),
+  )
+}
+
+it.each(orders([0, 1, 2, 3]))('qualifies Black Start in seal order %i %i %i %i', (...order) => {
+  plunge()
+  const earned = [false, false, false, false]
+  for (const seal of order) {
+    expect(g.blackReady).toBe(false)
+    if (seal === 0) {
+      for (const side of [0, 1, 0, 1]) p.send('ramp', side)
+    } else if (seal === 1) {
+      cross()
+      cross()
+    } else if (seal === 2) {
+      grid(0)
+      grid(4)
+    } else {
+      surge()
+      p.send('orbit', 1)
+      expect(g.blackReady).toBe(false)
+      tick(9)
+      drain(1, 2)
+    }
+    earned[seal] = true
+    expect(g.seals).toEqual(earned)
+  }
+  expect(g.blackReady).toBe(true)
+  p.send('core')
+  expect(g.mode).toBe('black')
+})
+
 it('starts Black Start over a stored Dispatch after a late jackpot, then wins with all three active', () => {
   plunge()
   repair()
@@ -719,11 +805,14 @@ it('forfeits bonus and cancels save on tilt, respects game over and clears the m
   expect(p.locked).toBe(1)
   for (let i = 0; i < 2; i++) {
     plunge()
+    p.send('bank', 1)
     tick(12)
     drain()
   }
   expect(g.gameOver).toBe(true)
   expect(g.goal).toBe('GAME OVER')
+  g.flip('right', true)
+  expect(g.targets[1]).toBe(true)
   g.start()
   expect(g.physics.live).toBe(1)
   expect(g.physics.locked).toBe(0)

@@ -83,7 +83,7 @@ export function readout(g: Game) {
   if (g.blackReady) return 'ALL FOUR SEALS LIT'
   if (g.peakTime) return 'RIGHT ORBIT  ' + Math.ceil(g.peakValue / 1000) + 'K'
   if (g.phaseReady) return 'DISPATCH FOR 2 BALLS'
-  if (p.spillEast) return 'RIGHT ORBIT TO JETS'
+  if (p.spillEast) return '2 BALL · RIGHT ORBIT'
   if (g.save > 0) return 'BALL SAVE  ' + Math.ceil(g.save) + ' SEC'
   if (g.comboTime) return 'TRANSFER  ' + g.comboTime.toFixed(1) + ' SEC'
   const total = '   SEALS ' + g.seals.filter(Boolean).length + '/4'
